@@ -21,9 +21,15 @@ export const portfolioTypes = [
   "Veterinary practice",
   "Laboratory",
   "Home care",
+  "Independent consultant",
+  "Insurance provider",
+  "Pharmaceutical distributor",
+  "Equipment / consumables distributor",
+  "Hospice / nursing care",
   "Other service",
 ] as const;
 export type Portfolio = {
+  publicly_visible?: boolean;
   id: string;
   name: string;
   category: string;
@@ -38,6 +44,7 @@ export type Portfolio = {
   created_at: string;
   insurance: string[];
   services: {
+    id?: string;
     name: string;
     kind?: "service" | "product";
     available?: boolean;
@@ -51,6 +58,10 @@ export type Portfolio = {
 export type Provider = Portfolio & {
   distance: number | null;
   is_open?: boolean;
+  availability_fresh?: boolean;
+  availability_confirmed_at?: string | null;
+  insurance_provider_ids?: string[];
+  insurance_plan_ids?: string[];
   accepting_customers?: boolean;
   description?: string;
   latitude?: number | null;
@@ -66,6 +77,7 @@ export type Provider = Portfolio & {
   }[];
 };
 export type Conversation = {
+  unread_count?: number;
   id: string;
   provider_name: string;
   customer_name: string;

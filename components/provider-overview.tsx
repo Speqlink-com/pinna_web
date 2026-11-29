@@ -1,4 +1,5 @@
 "use client";
+import { WorkspaceActivity } from "./workspace-activity";
 import Link from "next/link";
 import {
   Building2,
@@ -53,7 +54,7 @@ export function ProviderOverview({
     ? "/preview/business?section=messages"
     : "/dashboard/messages";
   const published = data.portfolios.filter(
-    (p) => p.status === "APPROVED",
+    (p) => p.publicly_visible ?? p.status === "APPROVED",
   ).length;
   const reviewing = data.portfolios.filter((p) =>
     ["SUBMITTED", "ADMIN_RECOMMENDED"].includes(p.status),
@@ -107,15 +108,21 @@ export function ProviderOverview({
         </Link>
       </div>
       <section
-        className="provider-intro-banner"
+        className={`provider-intro-banner ${data.portfolios.length ? "provider-intro-compact" : ""}`}
         aria-label="Manage your business network"
       >
         <div>
           <span>GROW YOUR PRESENCE</span>
           <h2>
-            Your services.
-            <br />
-            Their next connection.
+            {data.portfolios.length ? (
+              "Your operational workspace."
+            ) : (
+              <>
+                Your services.
+                <br />
+                Their next connection.
+              </>
+            )}
           </h2>
           <p>Bring your businesses closer to the people who need them.</p>
           <Link href={businessHref} className="provider-banner-link">
@@ -142,6 +149,7 @@ export function ProviderOverview({
           </div>
         </div>
       </section>
+      {!preview && <WorkspaceActivity compact />}
       <section
         className="provider-metric-grid"
         aria-label="Business overview metrics"

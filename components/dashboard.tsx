@@ -1,4 +1,8 @@
 "use client";
+import { ProviderTeam } from "./provider-team";
+import { WorkspaceActivity } from "./workspace-activity";
+import { ServiceRequests, RequestComposer } from "./service-requests";
+import { InsuranceAdmin, useInsuranceCatalogue } from "./insurance-controls";
 import Link from "next/link";
 import { LocationMap, type Point } from "./location-map";
 import { useSearchParams } from "next/navigation";
@@ -185,6 +189,7 @@ export function Dashboard({
         { key: "overview", label: "Overview", icon: LayoutGrid },
         { key: "applications", label: "Applications", icon: FileCheck2 },
         { key: "clients", label: "Business accounts", icon: ShieldCheck },
+        { key: "insurance", label: "Insurance catalogue", icon: ShieldCheck },
         ...(user.role === "SUPER_ADMIN"
           ? [{ key: "team", label: "Admin team", icon: Users }]
           : []),
@@ -193,11 +198,29 @@ export function Dashboard({
       ? [
           { key: "overview", label: "Overview", icon: LayoutGrid },
           { key: "portfolios", label: "My businesses", icon: Building2 },
+          {
+            key: "locations",
+            label: "Operating desk",
+            icon: SlidersHorizontal,
+          },
+          { key: "staff", label: "Business team", icon: Users },
+          {
+            key: "requests",
+            label: "Requests & appointments",
+            icon: FileCheck2,
+          },
+          { key: "updates", label: "Updates", icon: Clock },
           { key: "messages", label: "Messages", icon: MessagesSquare },
         ]
       : [
           { key: "overview", label: "Discover", icon: Search },
           { key: "saved", label: "Saved providers", icon: Bookmark },
+          {
+            key: "requests",
+            label: "Requests & appointments",
+            icon: FileCheck2,
+          },
+          { key: "updates", label: "Updates", icon: Clock },
           { key: "messages", label: "Messages", icon: MessagesSquare },
         ];
   const titles: Record<string, string> = {
@@ -213,6 +236,11 @@ export function Dashboard({
     saved: "Saved providers",
     messages: "Messages",
     settings: "Account settings",
+    locations: "Operating desk",
+    staff: "Business team",
+    requests: "Requests & appointments",
+    updates: "Updates",
+    insurance: "Insurance catalogue",
   };
   const notify = (message: string) => setToast(message);
   async function logout() {
@@ -512,7 +540,20 @@ export function Dashboard({
             </div>
           ) : (
             <>
-              {isBusiness && section === "overview" ? (
+              {!preview && section === "requests" && !isAdmin ? (
+                <ServiceRequests user={user} />
+              ) : !preview && section === "updates" && !isAdmin ? (
+                <WorkspaceActivity tasks={isBusiness} />
+              ) : !preview &&
+                ["staff", "locations"].includes(section) &&
+                isBusiness ? (
+                <ProviderTeam
+                  user={user}
+                  operations={section === "locations"}
+                />
+              ) : !preview && section === "insurance" && isAdmin ? (
+                <InsuranceAdmin />
+              ) : isBusiness && section === "overview" ? (
                 <ProviderOverview user={user} data={data} preview={preview} />
               ) : isAdmin && section === "overview" ? (
                 <AdminOverview user={user} data={data} preview={preview} />
@@ -980,6 +1021,7 @@ function Discovery({
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState(""),
     [insurance, setInsurance] = useState(""),
+    [plan, setPlan] = useState(""),
     [county, setCounty] = useState(""),
     [maxPrice, setMaxPrice] = useState(""),
     [radius, setRadius] = useState(""),
@@ -996,6 +1038,8 @@ function Discovery({
     [locating, setLocating] = useState(false),
     [details, setDetails] = useState<Provider | null>(null),
     [pending, setPending] = useState("");
+  const { catalogue: insuranceCatalogue, error: insuranceError } =
+    useInsuranceCatalogue();
   const searchSequence = useRef(0);
   useEffect(() => {
     let active = true;
@@ -1081,6 +1125,7 @@ function Discovery({
         q: query,
         category: categoryOverride ?? category,
         insurance,
+        plan,
         county,
         ...(maxPrice ? { maxPrice } : {}),
         ...(radius ? { radius } : {}),
@@ -1267,9 +1312,13 @@ function Discovery({
               onClick={() => setFilters(!filters)}
             >
               <SlidersHorizontal size={17} /> Filters
-              {[insurance, county, maxPrice, radius].filter(Boolean).length ? (
+              {[insurance, plan, county, maxPrice, radius].filter(Boolean)
+                .length ? (
                 <span>
-                  {[insurance, county, maxPrice, radius].filter(Boolean).length}
+                  {
+                    [insurance, plan, county, maxPrice, radius].filter(Boolean)
+                      .length
+                  }
                 </span>
               ) : null}
             </button>
@@ -1307,19 +1356,50 @@ function Discovery({
           {filters ? (
             <div className="filter-grid">
               <label>
-                Insurance plan
+                Insurance provider
                 <select
                   value={insurance}
-                  onChange={(e) => setInsurance(e.target.value)}
+                  onChange={(e) => {
+                    setInsurance(e.target.value);
+                    setPlan("");
+                  }}
                 >
                   <option value="">Any insurance / self-pay</option>
-                  {["Jubilee", "SHA", "AAR", "Britam", "CIC", "Old Mutual"].map(
-                    (v) => (
-                      <option key={v}>{v}</option>
-                    ),
-                  )}
+                  {insuranceCatalogue.providers
+                    .filter((p) => p.active)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
                 </select>
               </label>
+              <label>
+                Exact plan
+                <select value={plan} onChange={(e) => setPlan(e.target.value)}>
+                  <option value="">Any plan — confirm coverage</option>
+                  {insuranceCatalogue.plans
+                    .filter(
+                      (p) =>
+                        p.active && (!insurance || p.provider_id === insurance),
+                    )
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {
+                          insuranceCatalogue.providers.find(
+                            (i) => i.id === p.provider_id,
+                          )?.name
+                        }{" "}
+                        · {p.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {insuranceError && (
+                <p role="alert">
+                  Insurance catalogue unavailable. Reload to retry.
+                </p>
+              )}
               <label>
                 County / area
                 <input
@@ -1359,7 +1439,7 @@ function Discovery({
                   checked={openNow}
                   onChange={(e) => setOpenNow(e.target.checked)}
                 />{" "}
-                Open now with available offerings
+                Recently confirmed availability
               </label>
               <p>
                 Location is optional. Distance is a straight-line estimate.
@@ -1372,6 +1452,7 @@ function Discovery({
                 onClick={() => {
                   setOpenNow(false);
                   setInsurance("");
+                  setPlan("");
                   setCounty("");
                   setMaxPrice("");
                   setRadius("");
@@ -1477,11 +1558,23 @@ function Discovery({
                     className={`availability-label ${p.is_open ? "" : "closed"}`}
                   >
                     {p.is_open
-                      ? "Open now"
+                      ? "Within opening hours"
                       : p.accepting_customers === false
                         ? "Temporarily unavailable"
                         : "Closed now"}
                   </span>
+                )}
+                {p.availability_fresh !== undefined && (
+                  <p className="small-muted">
+                    {p.availability_fresh
+                      ? "Availability recently confirmed"
+                      : p.availability_confirmed_at
+                        ? "Availability confirmation is stale"
+                        : "Availability not yet confirmed"}
+                    {p.availability_confirmed_at
+                      ? ` · ${new Date(p.availability_confirmed_at).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })} EAT`
+                      : ""}
+                  </p>
                 )}
                 <div className="insurance-tags">
                   {p.insurance.length ? (
@@ -1582,6 +1675,16 @@ function Discovery({
                 <span key={p}>{p}</span>
               ))}
             </div>
+            {details.availability_fresh !== undefined && (
+              <p className="notice">
+                {details.availability_fresh
+                  ? "Availability recently confirmed."
+                  : "Availability needs reconfirmation; contact the provider."}
+                {details.availability_confirmed_at
+                  ? ` Last confirmed ${new Date(details.availability_confirmed_at).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })} EAT.`
+                  : ""}
+              </p>
+            )}
             <h4>Services & listed prices</h4>
             {details.services.map((s) => (
               <div className="service-line" key={s.name}>
@@ -1593,7 +1696,9 @@ function Discovery({
                         ? "Out of stock"
                         : s.available
                           ? "Available now"
-                          : "Currently unavailable"}
+                          : details.availability_fresh === false
+                            ? "Confirm availability"
+                            : "Currently unavailable"}
                     </small>
                   )}
                 </span>
@@ -1604,6 +1709,13 @@ function Discovery({
                 </strong>
               </div>
             ))}
+            {!preview && (
+              <RequestComposer
+                key={details.id}
+                portfolioId={details.id}
+                offerings={details.services}
+              />
+            )}
             {details.opening_hours && details.opening_hours.length > 0 && (
               <>
                 <h4>Opening hours · East Africa Time</h4>
@@ -2137,6 +2249,13 @@ function Messages({
         .then((r) => {
           if (live) {
             setMessages(r.messages);
+            const received = r.messages
+              .filter((m) => m.sender_id !== user.id)
+              .at(-1);
+            if (received)
+              void api(`conversations/${active}/read`, {
+                lastMessageId: received.id,
+              }).catch(() => {});
             setError("");
           }
         })
@@ -2153,7 +2272,7 @@ function Messages({
       live = false;
       clearInterval(timer);
     };
-  }, [active, preview]);
+  }, [active, preview, user.id]);
   async function send(e: FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
@@ -2252,6 +2371,11 @@ function Messages({
                       : c.provider_name}
                   </strong>
                   <p>{c.last_message ?? "Start a conversation"}</p>
+                  {Boolean(c.unread_count) && (
+                    <span className="client-status">
+                      {c.unread_count} unread
+                    </span>
+                  )}
                 </div>
               </button>
             ))

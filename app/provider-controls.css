@@ -1,0 +1,383 @@
+/* Operational provider controls share Pinnaa's typography and surface system. */
+.provider-module {
+  display: grid;
+  gap: 24px;
+  max-width: 1480px;
+  margin-inline: auto;
+}
+.provider-module header h1 {
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  margin: 12px 0;
+}
+.provider-module header p {
+  max-width: 740px;
+  color: #475963;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.provider-module-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.provider-module-panel {
+  padding: 24px;
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  border-radius: 14px;
+}
+.provider-module-panel h2 {
+  margin: 0;
+  font-size: 23px;
+  letter-spacing: -0.025em;
+}
+.provider-module-panel h3 {
+  font-size: 17px;
+  margin: 8px 0;
+}
+.provider-module label,
+.request-composer label {
+  display: grid;
+  gap: 8px;
+  color: #263c48;
+  font-size: 15px;
+  font-weight: 600;
+}
+.provider-module input:not([type="checkbox"]),
+.provider-module select,
+.provider-module textarea,
+.request-composer input,
+.request-composer select,
+.request-composer textarea {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #aabcc3;
+  border-radius: 8px;
+  background: white;
+  color: #162e37;
+  font: inherit;
+  padding: 10px 12px;
+}
+.provider-module fieldset {
+  border: 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.provider-module .button-row,
+.ops-pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.provider-check-grid {
+  display: flex;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+}
+.provider-check-grid label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.provider-check-grid input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #12677b;
+}
+.provider-list-row {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid #d3dee2;
+  padding: 18px 0;
+  overflow-wrap: anywhere;
+}
+.provider-list-row > span {
+  color: #475963;
+}
+.insurance-selector {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 24px;
+  padding: 20px;
+  border: 1px solid #cfdee0;
+  border-radius: 12px;
+  background: #f5faf9;
+}
+.requests-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.7fr) minmax(0, 1.3fr);
+  gap: 24px;
+  align-items: start;
+}
+.request-list-item {
+  width: 100%;
+  display: grid;
+  gap: 7px;
+  padding: 16px;
+  background: white;
+  border: 1px solid #c8d5da;
+  border-radius: 9px;
+  color: #263c48;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.request-list-item.selected {
+  background: #edf7f7;
+  border-color: #12677b;
+  box-shadow: inset 3px 0 #12677b;
+}
+.request-heading {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.request-heading h2 {
+  margin: 0;
+}
+.request-note {
+  white-space: pre-wrap;
+  padding: 18px;
+  background: #f4f7f8;
+  border-radius: 10px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.request-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 14px;
+  border-left: 2px solid #b9d1d5;
+  display: grid;
+  gap: 22px;
+}
+.request-timeline p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+  line-height: 1.6;
+}
+.request-timeline strong {
+  text-transform: capitalize;
+}
+.request-timeline small {
+  color: #475963;
+}
+.request-composer {
+  display: grid;
+  gap: 16px;
+  margin-block: 24px;
+  padding: 24px;
+  background: #f2f8f7;
+  border: 1px solid #c3d9dc;
+  border-radius: 12px;
+}
+.workspace-activity {
+  display: grid;
+  gap: 14px;
+}
+.workspace-activity.compact {
+  padding: 18px;
+  border-bottom: 1px solid #d2dfe2;
+  max-height: 400px;
+  overflow: auto;
+}
+.workspace-activity .activity-item {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid #d0dce1;
+  border-radius: 9px;
+  text-decoration: none;
+  color: #263c48;
+  font-size: 15px;
+  background: white;
+}
+.activity-item.unread {
+  border-left: 3px solid #12677b;
+  background: #f3faf9;
+}
+.activity-item a {
+  display: grid;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.activity-item span {
+  color: #475963;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.activity-item small {
+  color: #475963;
+}
+.activity-item .text-link {
+  justify-self: start;
+  min-height: 44px;
+}
+.ops-save-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  z-index: 2;
+  background: #fff;
+  padding: 16px 0;
+  border-top: 1px solid #c4d5da;
+}
+.operation-row small {
+  display: block;
+  font-size: 13px;
+  color: #475963;
+  font-weight: 400;
+  margin-top: 5px;
+}
+.inventory-history {
+  overflow: auto;
+  max-width: 100%;
+}
+.inventory-history table {
+  min-width: 620px;
+}
+.provider-intro-banner.provider-intro-compact {
+  min-height: 0;
+  padding: 24px 30px;
+}
+.provider-intro-compact h2 {
+  font-size: 26px;
+}
+.provider-intro-compact .provider-banner-art {
+  display: none;
+}
+.provider-overview > .workspace-activity {
+  margin-block: 24px;
+}
+.pinnaa-workspace .client-service-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 20px;
+  border: 1px solid #cbd9df;
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+@media (max-width: 900px) {
+  .provider-module-grid,
+  .requests-layout {
+    grid-template-columns: 1fr;
+  }
+  .provider-module-panel {
+    padding: 20px;
+  }
+}
+@media (max-width: 560px) {
+  .provider-module {
+    gap: 18px;
+  }
+  .provider-module-panel {
+    padding: 16px;
+  }
+  .provider-module header h1 {
+    font-size: 29px;
+  }
+  .pinnaa-workspace .client-service-row {
+    grid-template-columns: 1fr;
+  }
+  .provider-module .button-row .button {
+    flex: 1;
+  }
+  .request-composer {
+    padding: 16px;
+  }
+  .ops-save-bar .button {
+    width: 100%;
+  }
+  .operations-panel .client-hours-row {
+    padding: 16px 0;
+  }
+}
+.pinnaa-workspace.workspace-business
+  .provider-intro-banner.provider-intro-compact {
+  min-height: 0;
+  padding: 20px 28px;
+  display: block;
+}
+.pinnaa-workspace.workspace-business .provider-intro-compact h2 {
+  font-size: 24px;
+  line-height: 1.25;
+  margin: 10px 0;
+}
+.pinnaa-workspace.workspace-business .provider-intro-compact p {
+  margin: 8px 0;
+}
+.pinnaa-workspace.workspace-business
+  .provider-intro-compact
+  .provider-banner-art {
+  display: none;
+}
+.workspace-activity .text-link,
+.provider-module .text-link {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: #12677b;
+  padding: 6px 0;
+  min-height: 44px;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.provider-module label.operation-toggle,
+.provider-module .client-hours-row label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.provider-module label.operation-toggle input[type="checkbox"],
+.provider-module .client-hours-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  flex-shrink: 0;
+  accent-color: #12677b;
+}
+.provider-module .operations-panel .notice {
+  display: block;
+}
+.provider-module .operations-panel .notice > strong {
+  display: block;
+  margin-bottom: 8px;
+}
+.ops-hours {
+  border: 1px solid #c7d9de;
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+.ops-hours summary {
+  min-height: 44px;
+  display: list-item;
+  cursor: pointer;
+  color: #12677b;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.ops-hours[open] summary {
+  margin-bottom: 16px;
+}

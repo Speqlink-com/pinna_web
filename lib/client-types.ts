@@ -32,6 +32,10 @@ export type OpeningHours = {
   overnight: boolean;
 };
 export type ClientService = {
+  id?: string;
+  sku?: string;
+  unit?: string;
+  lowStockThreshold?: number;
   kind?: "service" | "product";
   name: string;
   price: number | null;
@@ -39,6 +43,8 @@ export type ClientService = {
 };
 export type ClientPortfolio = Omit<Portfolio, "services"> & {
   owner_id: string;
+  insurance_provider_ids?: string[];
+  insurance_plan_ids?: string[];
   owner_name?: string;
   owner_email?: string;
   description: string;
@@ -100,6 +106,8 @@ export type PortfolioForm = {
   licensingAuthority: string;
   licenseNumber: string;
   insurance: string[];
+  insuranceProviderIds?: string[];
+  insurancePlanIds?: string[];
   services: ClientService[];
   latitude: number | null;
   longitude: number | null;

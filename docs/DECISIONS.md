@@ -1,3 +1,15 @@
+# Provider operations increment · 28 November 2026
+
+The owner requested implementation of the provider progress gaps and explicitly left identity as it is. Provider and customer navigation now includes ticketed requests/appointments and unread updates. Business navigation adds an operating desk and per-location team controls; platform reviewers maintain the shared insurer/plan catalogue.
+
+Offerings have stable backend-issued IDs, optional SKU/unit/low-stock thresholds and searchable 12-item editor/stock pages. Operating drafts survive section switches and prompt before leaving, reload or location changes. Availability requires recent explicit confirmation, separate from scheduled opening hours. Exact insurer/plan IDs replace name-only matching while retaining legacy unlisted labels.
+
+Staff use existing verified business accounts and MFA, with separately granted operations, messages and request permissions per location. Private verification evidence and ownership stay protected. Appointments use explicit provider proposal and customer confirmation; backend resource locks prevent overlapping appointments across locations. Request/progress notes are encrypted; notification summaries remain generic. The conservative scheduling capacity is one simultaneous appointment per provider user. Calendar integrations, orders/dispensing and dispatch are outside this increment.
+
+The current backend contract, migration and release sequence are in `pinna_infra/docs/PROVIDER_CONTROLS.md`. Existing user artwork and authentication screens remain unchanged. BT remains the reference pool, with Pinnaa's shared layout and typography retained.
+
+---
+
 # Shared Pinnaa experience · 21 November 2026
 
 The current owner brief supersedes the previous corporate attribution: all application screens, public metadata and outgoing account mail use Pinnaa. The three-loop emblem and favicon come from BT's approved exports; the wordmark reads `pinnaa`. BT's About, Services, For providers, Guidance and Contact navigation is adapted to the features available in this application. Public links resolve to the new One Health information page, existing help/privacy pages or account flows. Provider registration links preselect the business account purpose. No sample contact details or unsupported BT workflows are presented as live services.

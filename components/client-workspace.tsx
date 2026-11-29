@@ -1,4 +1,6 @@
 "use client";
+import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
+import { InsuranceSelector } from "./insurance-controls";
 import { LocationMap } from "./location-map";
 import { LocationOperations } from "./location-operations";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -69,6 +71,8 @@ function empty(profile: BusinessProfile | null): PortfolioForm {
     licensingAuthority: "",
     licenseNumber: "",
     insurance: [],
+    insuranceProviderIds: [],
+    insurancePlanIds: [],
     services: [],
     latitude: null,
     longitude: null,
@@ -96,6 +100,8 @@ function normalize(p: ClientPortfolio): PortfolioForm {
     licensingAuthority: p.licensing_authority,
     licenseNumber: p.license_number,
     insurance: p.insurance,
+    insuranceProviderIds: p.insurance_provider_ids ?? [],
+    insurancePlanIds: p.insurance_plan_ids ?? [],
     services: p.services.map((s) => ({
       ...s,
       price: s.price === null ? null : Number(s.price),
@@ -182,19 +188,26 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     [reviewed, setReviewed] = useState<string[]>([]),
     [downloaded, setDownloaded] = useState<string[]>([]),
     [pending, setPending] = useState("");
+  const [catalogueSearch, setCatalogueSearch] = useState("");
+  const [cataloguePage, setCataloguePage] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
-  const dirty = Boolean(
-    form &&
-    (detail
-      ? JSON.stringify(form) !== JSON.stringify(normalize(detail.portfolio))
-      : form.name.trim()),
-  );
+  const [operationsDirty, setOperationsDirty] = useState(false);
+  const dirty =
+    operationsDirty ||
+    Boolean(
+      form &&
+      (detail
+        ? JSON.stringify(form) !== JSON.stringify(normalize(detail.portfolio))
+        : form.name.trim()),
+    );
+  useUnsavedChanges(dirty);
   function leaveEditor() {
     if (
       dirty &&
       !window.confirm("Leave this portfolio without saving your changes?")
     )
       return;
+    setOperationsDirty(false);
     setForm(null);
     setDetail(null);
     if (business && requestedPortfolio)
@@ -700,9 +713,18 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                 </span>
               )}
               <button
-                className="text-link"
+                className="button secondary"
+                type="button"
                 disabled={busy}
-                onClick={() => run(() => open(detail.portfolio.id))}
+                onClick={() => {
+                  if (
+                    !dirty ||
+                    window.confirm("Discard unsaved changes and reload?")
+                  ) {
+                    setOperationsDirty(false);
+                    void run(() => open(detail.portfolio.id));
+                  }
+                }}
               >
                 <RefreshCw size={14} /> Reload saved version
               </button>
@@ -939,143 +961,264 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                       description="List the services or products available at this location. Prices are in Kenyan shillings."
                     />
                     <fieldset disabled={!editable || busy}>
+                      <label className="client-field">
+                        Find an offering
+                        <input
+                          type="search"
+                          value={catalogueSearch}
+                          maxLength={100}
+                          placeholder="Search name or SKU"
+                          onChange={(e) => {
+                            setCatalogueSearch(e.target.value);
+                            setCataloguePage(0);
+                          }}
+                        />
+                      </label>
                       <div className="client-services">
-                        {form.services.map((service, index) => (
-                          <div className="client-service-row" key={index}>
-                            <Field label={`Service ${index + 1}`}>
-                              <input
-                                value={service.name}
-                                minLength={2}
-                                maxLength={100}
-                                placeholder="e.g. Consultation or medicine name"
-                                onChange={(e) =>
-                                  patch(
-                                    "services",
-                                    form.services.map((s, i) =>
-                                      i === index
-                                        ? { ...s, name: e.target.value }
-                                        : s,
-                                    ),
-                                  )
-                                }
-                              />
-                            </Field>
-                            <Field label="Offering type">
-                              <select
-                                value={service.kind ?? "service"}
-                                onChange={(e) =>
-                                  patch(
-                                    "services",
-                                    form.services.map((s, i) =>
-                                      i === index
-                                        ? {
-                                            ...s,
-                                            kind: e.target.value as
-                                              "service" | "product",
-                                          }
-                                        : s,
-                                    ),
-                                  )
-                                }
-                              >
-                                <option value="service">Service</option>
-                                <option value="product">Product</option>
-                              </select>
-                            </Field>
-                            <Field label="Price basis">
-                              <select
-                                value={service.priceType}
-                                onChange={(e) =>
-                                  patch(
-                                    "services",
-                                    form.services.map((s, i) =>
-                                      i === index
-                                        ? {
-                                            ...s,
-                                            priceType: e.target
-                                              .value as typeof s.priceType,
-                                            price:
-                                              e.target.value === "quote"
-                                                ? null
-                                                : s.price,
-                                          }
-                                        : s,
-                                    ),
-                                  )
-                                }
-                              >
-                                <option value="fixed">Fixed price</option>
-                                <option value="from">From</option>
-                                <option value="quote">On request</option>
-                              </select>
-                            </Field>
-                            <Field label="KES">
-                              <input
-                                type="number"
-                                min={0}
-                                max={100000000}
-                                step="0.01"
-                                disabled={
-                                  service.priceType === "quote" ||
-                                  !editable ||
-                                  busy
-                                }
-                                value={service.price ?? ""}
-                                onChange={(e) =>
-                                  patch(
-                                    "services",
-                                    form.services.map((s, i) =>
-                                      i === index
-                                        ? {
-                                            ...s,
-                                            price:
-                                              e.target.value === ""
-                                                ? null
-                                                : Number(e.target.value),
-                                          }
-                                        : s,
-                                    ),
-                                  )
-                                }
-                              />
-                            </Field>
-                            {editable && (
-                              <button
-                                className="icon-button"
-                                type="button"
-                                aria-label={`Remove service ${index + 1}`}
-                                onClick={() =>
-                                  patch(
-                                    "services",
-                                    form.services.filter((_, i) => i !== index),
-                                  )
-                                }
-                              >
-                                <Trash2 size={17} />
-                              </button>
-                            )}
-                          </div>
-                        ))}
+                        {form.services
+                          .map((service, index) => ({ service, index }))
+                          .filter(({ service }) =>
+                            `${service.name} ${service.sku ?? ""}`
+                              .toLowerCase()
+                              .includes(catalogueSearch.toLowerCase()),
+                          )
+                          .slice(cataloguePage * 12, (cataloguePage + 1) * 12)
+                          .map(({ service, index }) => (
+                            <div
+                              className="client-service-row"
+                              key={service.id ?? index}
+                            >
+                              <Field label={`Service ${index + 1}`}>
+                                <input
+                                  value={service.name}
+                                  minLength={2}
+                                  maxLength={100}
+                                  placeholder="e.g. Consultation or medicine name"
+                                  onChange={(e) =>
+                                    patch(
+                                      "services",
+                                      form.services.map((s, i) =>
+                                        i === index
+                                          ? { ...s, name: e.target.value }
+                                          : s,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </Field>
+                              <Field label="SKU / reference">
+                                <input
+                                  maxLength={60}
+                                  value={service.sku ?? ""}
+                                  onChange={(e) =>
+                                    patch(
+                                      "services",
+                                      form.services.map((s, i) =>
+                                        i === index
+                                          ? { ...s, sku: e.target.value }
+                                          : s,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </Field>
+                              <Field label="Stock unit">
+                                <input
+                                  maxLength={40}
+                                  placeholder="e.g. pack, item"
+                                  value={service.unit ?? ""}
+                                  onChange={(e) =>
+                                    patch(
+                                      "services",
+                                      form.services.map((s, i) =>
+                                        i === index
+                                          ? { ...s, unit: e.target.value }
+                                          : s,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </Field>
+                              <Field label="Low-stock alert level">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={1000000000}
+                                  step={1}
+                                  value={service.lowStockThreshold ?? 0}
+                                  onChange={(e) =>
+                                    patch(
+                                      "services",
+                                      form.services.map((s, i) =>
+                                        i === index
+                                          ? {
+                                              ...s,
+                                              lowStockThreshold: Number(
+                                                e.target.value,
+                                              ),
+                                            }
+                                          : s,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </Field>
+                              <Field label="Offering type">
+                                <select
+                                  value={service.kind ?? "service"}
+                                  onChange={(e) =>
+                                    patch(
+                                      "services",
+                                      form.services.map((s, i) =>
+                                        i === index
+                                          ? {
+                                              ...s,
+                                              kind: e.target.value as
+                                                "service" | "product",
+                                            }
+                                          : s,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  <option value="service">Service</option>
+                                  <option value="product">Product</option>
+                                </select>
+                              </Field>
+                              <Field label="Price basis">
+                                <select
+                                  value={service.priceType}
+                                  onChange={(e) =>
+                                    patch(
+                                      "services",
+                                      form.services.map((s, i) =>
+                                        i === index
+                                          ? {
+                                              ...s,
+                                              priceType: e.target
+                                                .value as typeof s.priceType,
+                                              price:
+                                                e.target.value === "quote"
+                                                  ? null
+                                                  : s.price,
+                                            }
+                                          : s,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  <option value="fixed">Fixed price</option>
+                                  <option value="from">From</option>
+                                  <option value="quote">On request</option>
+                                </select>
+                              </Field>
+                              <Field label="KES">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={100000000}
+                                  step="0.01"
+                                  disabled={
+                                    service.priceType === "quote" ||
+                                    !editable ||
+                                    busy
+                                  }
+                                  value={service.price ?? ""}
+                                  onChange={(e) =>
+                                    patch(
+                                      "services",
+                                      form.services.map((s, i) =>
+                                        i === index
+                                          ? {
+                                              ...s,
+                                              price:
+                                                e.target.value === ""
+                                                  ? null
+                                                  : Number(e.target.value),
+                                            }
+                                          : s,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </Field>
+                              {editable && (
+                                <button
+                                  className="icon-button"
+                                  type="button"
+                                  aria-label={`Remove service ${index + 1}`}
+                                  onClick={() =>
+                                    patch(
+                                      "services",
+                                      form.services.filter(
+                                        (_, i) => i !== index,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  <Trash2 size={17} />
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                      <div className="ops-pagination">
+                        <button
+                          type="button"
+                          className="button secondary"
+                          disabled={cataloguePage === 0}
+                          onClick={() => setCataloguePage((p) => p - 1)}
+                        >
+                          Previous offerings
+                        </button>
+                        <span>Page {cataloguePage + 1}</span>
+                        <button
+                          type="button"
+                          className="button secondary"
+                          disabled={
+                            (cataloguePage + 1) * 12 >=
+                            form.services.filter((s) =>
+                              `${s.name} ${s.sku ?? ""}`
+                                .toLowerCase()
+                                .includes(catalogueSearch.toLowerCase()),
+                            ).length
+                          }
+                          onClick={() => setCataloguePage((p) => p + 1)}
+                        >
+                          Next offerings
+                        </button>
                       </div>
                       {editable && (
                         <button
                           className="button secondary"
                           type="button"
                           disabled={form.services.length >= 100}
-                          onClick={() =>
+                          onClick={() => {
+                            setCatalogueSearch("");
+                            setCataloguePage(
+                              Math.floor(form.services.length / 12),
+                            );
                             patch("services", [
                               ...form.services,
                               { name: "", price: null, priceType: "quote" },
-                            ])
-                          }
+                            ]);
+                          }}
                         >
                           <Plus size={16} /> Add service or product
                         </button>
                       )}
                       <div className="client-subsection">
+                        <InsuranceSelector
+                          providerIds={form.insuranceProviderIds ?? []}
+                          planIds={form.insurancePlanIds ?? []}
+                          onChange={(providers, plans) => {
+                            patch("insuranceProviderIds", providers);
+                            patch("insurancePlanIds", plans);
+                          }}
+                        />
                         <Field
-                          label="Accepted insurance plans"
-                          hint="Separate exact plan names with commas. Leave empty if this location is self-pay only."
+                          label="Other insurance labels (legacy)"
+                          hint="For an unlisted insurer, add its name here. Select known insurers and exact plans above. Leave empty for self-pay."
                         >
                           <textarea
                             rows={3}
@@ -1094,14 +1237,21 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                     </fieldset>
                   </>
                 )}
-                {tab === "operations" && detail && (
-                  <LocationOperations
-                    id={detail.portfolio.id}
-                    onSaved={async () => {
-                      await open(detail.portfolio.id);
-                      await refresh();
-                    }}
-                  />
+                {detail && business && (
+                  <div hidden={tab !== "operations"}>
+                    <LocationOperations
+                      key={detail.portfolio.id}
+                      onDirtyChange={setOperationsDirty}
+                      catalogueVersion={JSON.stringify(
+                        detail.portfolio.services,
+                      )}
+                      id={detail.portfolio.id}
+                      onSaved={async () => {
+                        await open(detail.portfolio.id);
+                        await refresh();
+                      }}
+                    />
+                  </div>
                 )}
                 {tab === "location" && (
                   <>

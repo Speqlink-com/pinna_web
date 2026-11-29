@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkspaceActivity } from "./workspace-activity";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import type { Portfolio } from "@/lib/types";
@@ -56,6 +57,7 @@ export function BusinessNotifications({
         className="business-notifications-panel"
         aria-label="Business notifications"
       >
+        {!preview && <WorkspaceActivity compact tasks={false} />}
         <header>
           <strong>Business updates</strong>
           <p>Current registration and approval statuses.</p>

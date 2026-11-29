@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import "./premium.css";
 import "./system.css";
+import "./provider-controls.css";
 const inter = localFont({
   src: [
     {

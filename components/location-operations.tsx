@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { api } from "@/lib/api";
 import type { OpeningHours } from "@/lib/client-types";
 const days = [
@@ -12,6 +13,10 @@ const days = [
   "Sunday",
 ];
 type Offering = {
+  id: string;
+  sku?: string;
+  unit?: string;
+  lowStockThreshold?: number;
   name: string;
   available: boolean;
   trackInventory: boolean;
@@ -19,9 +24,12 @@ type Offering = {
 };
 type State = {
   revision: number;
+  confirmedAt: string | null;
+  freshnessHours: number;
   acceptingCustomers: boolean;
   openingHours: OpeningHours[];
   services: Offering[];
+  nextMovementBefore?: number | null;
   movements: {
     id: number;
     service_name: string;
@@ -31,23 +39,57 @@ type State = {
     created_at: string;
   }[];
 };
+const fingerprint = (s: State) =>
+  JSON.stringify({
+    revision: s.revision,
+    acceptingCustomers: s.acceptingCustomers,
+    openingHours: s.openingHours,
+    services: s.services,
+  });
 export function LocationOperations({
   id,
   onSaved,
+  onDirtyChange,
+  catalogueVersion,
 }: {
   id: string;
   onSaved: () => Promise<void>;
+  onDirtyChange?: (dirty: boolean) => void;
+  catalogueVersion?: string;
 }) {
+  const [baseline, setBaseline] = useState("");
+  const [query, setQuery] = useState(""),
+    [page, setPage] = useState(0);
   const [state, setState] = useState<State | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const dirty = Boolean(
+    state && (fingerprint(state) !== baseline || reason.trim()),
+  );
+  const dirtyRef = useRef(false);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+  useUnsavedChanges(dirty && !onDirtyChange);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
   useEffect(() => {
     let active = true;
     api<State>(`portfolios/${id}/operations`)
       .then((s) => {
-        if (active) setState(s);
+        if (active) {
+          if (dirtyRef.current) {
+            setError(
+              "The catalogue changed. Your pending edits are retained; reload operating controls before saving.",
+            );
+            return;
+          }
+          setBaseline(fingerprint(s));
+          setState(s);
+        }
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -55,7 +97,7 @@ export function LocationOperations({
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, catalogueVersion]);
   async function save() {
     if (!state) return;
     setBusy(true);
@@ -69,7 +111,9 @@ export function LocationOperations({
         services: state.services,
         reason,
       });
+      setBaseline(fingerprint(result));
       setState(result);
+      onDirtyChange?.(false);
       setReason("");
       setMessage("Availability, opening hours and inventory saved.");
       await onSaved();
@@ -113,10 +157,17 @@ export function LocationOperations({
           className="button secondary"
           disabled={busy}
           onClick={async () => {
+            if (
+              dirty &&
+              !window.confirm("Discard unsaved operating changes and reload?")
+            )
+              return;
             setBusy(true);
             setError("");
             try {
-              setState(await api<State>(`portfolios/${id}/operations`));
+              const fresh = await api<State>(`portfolios/${id}/operations`);
+              setBaseline(fingerprint(fresh));
+              setState(fresh);
               setReason("");
             } catch (e) {
               setError(
@@ -130,9 +181,8 @@ export function LocationOperations({
           Reload live operations
         </button>
         <p>
-          Changes apply immediately to this location. Business identity,
-          licences and catalogue changes continue through review. Hours use East
-          Africa Time.
+          Changes apply after you save. Business identity, licences and
+          catalogue changes continue through review. Hours use East Africa Time.
         </p>
       </div>
       {error && (
@@ -164,47 +214,117 @@ export function LocationOperations({
               Turn this off for temporary closure. Customers can still message
               you.
             </p>
+            <div className="notice">
+              <strong>
+                {dirty ? "Unsaved operating changes" : "Operating controls"}
+              </strong>
+              <p>
+                {state.confirmedAt
+                  ? `Last confirmed ${new Date(state.confirmedAt).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })} EAT.`
+                  : "Availability has not been confirmed."}{" "}
+                Confirm at least every {state.freshnessHours} hours to keep
+                availability current.
+              </p>
+            </div>
             <h3>Services & products</h3>
-            {state.services.map((item, index) => (
-              <div className="operation-row" key={item.name}>
-                <strong>{item.name}</strong>
-                <label className="operation-toggle">
-                  <input
-                    type="checkbox"
-                    checked={item.available}
-                    onChange={(e) =>
-                      service(index, { available: e.target.checked })
-                    }
-                  />{" "}
-                  Available
-                </label>
-                <label className="operation-toggle">
-                  <input
-                    type="checkbox"
-                    checked={item.trackInventory}
-                    onChange={(e) =>
-                      service(index, { trackInventory: e.target.checked })
-                    }
-                  />{" "}
-                  Track inventory
-                </label>
-                <label>
-                  Stock on hand
-                  <input
-                    type="number"
-                    aria-label={`${item.name} stock on hand`}
-                    min={0}
-                    max={1000000000}
-                    step={1}
-                    disabled={!item.trackInventory}
-                    value={item.quantity}
-                    onChange={(e) =>
-                      service(index, { quantity: Number(e.target.value) })
-                    }
-                  />
-                </label>
-              </div>
-            ))}
+            <label className="client-field">
+              Find an offering
+              <input
+                value={query}
+                maxLength={100}
+                placeholder="Name or SKU"
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(0);
+                }}
+              />
+            </label>
+            {state.services
+              .map((item, index) => ({ item, index }))
+              .filter(({ item }) =>
+                `${item.name} ${item.sku ?? ""}`
+                  .toLowerCase()
+                  .includes(query.toLowerCase()),
+              )
+              .slice(page * 12, (page + 1) * 12)
+              .map(({ item, index }) => (
+                <div className="operation-row" key={item.id}>
+                  <strong>
+                    {item.name}
+                    <small>
+                      {item.sku ? ` · ${item.sku}` : ""}
+                      {item.unit ? ` · ${item.unit}` : ""}
+                    </small>
+                    {item.trackInventory &&
+                      item.quantity <= (item.lowStockThreshold ?? 0) && (
+                        <span className="client-status changes_requested">
+                          Low stock
+                        </span>
+                      )}
+                  </strong>
+                  <label className="operation-toggle">
+                    <input
+                      type="checkbox"
+                      checked={item.available}
+                      onChange={(e) =>
+                        service(index, { available: e.target.checked })
+                      }
+                    />{" "}
+                    Available
+                  </label>
+                  <label className="operation-toggle">
+                    <input
+                      type="checkbox"
+                      checked={item.trackInventory}
+                      onChange={(e) =>
+                        service(index, { trackInventory: e.target.checked })
+                      }
+                    />{" "}
+                    Track inventory
+                  </label>
+                  <label>
+                    Stock on hand
+                    <input
+                      type="number"
+                      aria-label={`${item.name} stock on hand`}
+                      min={0}
+                      max={1000000000}
+                      step={1}
+                      disabled={!item.trackInventory}
+                      value={item.quantity}
+                      onChange={(e) =>
+                        service(index, { quantity: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                </div>
+              ))}
+            <div className="ops-pagination">
+              <button
+                type="button"
+                className="button secondary"
+                disabled={page === 0}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                Previous offerings
+              </button>
+              <span>Page {page + 1}</span>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={
+                  (page + 1) * 12 >=
+                  state.services.filter((item) =>
+                    `${item.name} ${item.sku ?? ""}`
+                      .toLowerCase()
+                      .includes(query.toLowerCase()),
+                  ).length
+                }
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next offerings
+              </button>
+            </div>
             {!state.services.length && (
               <p>Add services or products to the business catalogue first.</p>
             )}
@@ -215,74 +335,99 @@ export function LocationOperations({
               retains a reason and balance.
             </p>
             <h3>Opening hours</h3>
-            {state.openingHours.length === 0 && (
-              <button
-                type="button"
-                className="button secondary"
-                onClick={() =>
-                  setState({
-                    ...state,
-                    openingHours: days.map((_, day) => ({
-                      day,
-                      closed: false,
-                      allDay: false,
-                      opens: "08:00",
-                      closes: "21:00",
-                      overnight: false,
-                    })),
-                  })
-                }
-              >
-                Set a weekly schedule
-              </button>
-            )}
-            {state.openingHours.map((h, index) => (
-              <div className="client-hours-row" key={h.day}>
-                <strong>{days[h.day]}</strong>
-                <label>
+            <details className="ops-hours">
+              <summary>Edit weekly opening hours</summary>
+              {state.openingHours.length === 7 && (
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => {
+                    const monday = state.openingHours.find((h) => h.day === 0)!;
+                    setState({
+                      ...state,
+                      openingHours: state.openingHours.map((h) => ({
+                        ...monday,
+                        day: h.day,
+                      })),
+                    });
+                  }}
+                >
+                  Apply Monday’s hours to every day
+                </button>
+              )}
+              {state.openingHours.length === 0 && (
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() =>
+                    setState({
+                      ...state,
+                      openingHours: days.map((_, day) => ({
+                        day,
+                        closed: false,
+                        allDay: false,
+                        opens: "08:00",
+                        closes: "21:00",
+                        overnight: false,
+                      })),
+                    })
+                  }
+                >
+                  Set a weekly schedule
+                </button>
+              )}
+              {state.openingHours.map((h, index) => (
+                <div className="client-hours-row" key={h.day}>
+                  <strong>{days[h.day]}</strong>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={h.closed}
+                      onChange={(e) =>
+                        hours(index, { closed: e.target.checked })
+                      }
+                    />{" "}
+                    Closed
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={h.allDay}
+                      disabled={h.closed}
+                      onChange={(e) =>
+                        hours(index, { allDay: e.target.checked })
+                      }
+                    />{" "}
+                    24 hours
+                  </label>
                   <input
-                    type="checkbox"
-                    checked={h.closed}
-                    onChange={(e) => hours(index, { closed: e.target.checked })}
-                  />{" "}
-                  Closed
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={h.allDay}
-                    disabled={h.closed}
-                    onChange={(e) => hours(index, { allDay: e.target.checked })}
-                  />{" "}
-                  24 hours
-                </label>
-                <input
-                  type="time"
-                  aria-label={`${days[h.day]} opening time`}
-                  disabled={h.closed || h.allDay}
-                  value={h.opens}
-                  onChange={(e) => hours(index, { opens: e.target.value })}
-                />
-                <input
-                  type="time"
-                  aria-label={`${days[h.day]} closing time`}
-                  disabled={h.closed || h.allDay}
-                  value={h.closes}
-                  onChange={(e) => hours(index, { closes: e.target.value })}
-                />
-                <label>
-                  <input
-                    type="checkbox"
+                    type="time"
+                    aria-label={`${days[h.day]} opening time`}
                     disabled={h.closed || h.allDay}
-                    checked={h.overnight}
-                    onChange={(e) =>
-                      hours(index, { overnight: e.target.checked })
-                    }
-                  />{" "}
-                  Next day
-                </label>
-              </div>
-            ))}
+                    value={h.opens}
+                    onChange={(e) => hours(index, { opens: e.target.value })}
+                  />
+                  <input
+                    type="time"
+                    aria-label={`${days[h.day]} closing time`}
+                    disabled={h.closed || h.allDay}
+                    value={h.closes}
+                    onChange={(e) => hours(index, { closes: e.target.value })}
+                  />
+                  <label>
+                    <input
+                      type="checkbox"
+                      disabled={h.closed || h.allDay}
+                      checked={h.overnight}
+                      onChange={(e) =>
+                        hours(index, { overnight: e.target.checked })
+                      }
+                    />{" "}
+                    Next day
+                  </label>
+                </div>
+              ))}
+            </details>
             <label className="client-field">
               <span>Reason for this update</span>
               <textarea
@@ -294,18 +439,25 @@ export function LocationOperations({
                 placeholder="e.g. Stock received, sale recorded, temporary closure or revised hours"
               />
             </label>
-            <button
-              type="button"
-              className="button primary"
-              disabled={
-                busy ||
-                reason.trim().length < 5 ||
-                state.openingHours.length !== 7
-              }
-              onClick={() => void save()}
-            >
-              {busy ? "Saving…" : "Save live operations"}
-            </button>
+            <div className="ops-save-bar">
+              <span role="status">
+                {dirty
+                  ? "You have unsaved changes"
+                  : "Ready to confirm availability"}
+              </span>
+              <button
+                type="button"
+                className="button primary"
+                disabled={
+                  busy ||
+                  reason.trim().length < 5 ||
+                  state.openingHours.length !== 7
+                }
+                onClick={() => void save()}
+              >
+                {busy ? "Saving…" : "Save & confirm availability"}
+              </button>
+            </div>
           </fieldset>
           {state.movements.length > 0 && (
             <div className="inventory-history">
@@ -339,6 +491,40 @@ export function LocationOperations({
                   ))}
                 </tbody>
               </table>
+              {state.nextMovementBefore && (
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError("");
+                    try {
+                      const r = await api<{
+                        movements: State["movements"];
+                        nextBefore: number | null;
+                      }>(
+                        `portfolios/${id}/inventory/history?before=${state.nextMovementBefore}`,
+                      );
+                      setState({
+                        ...state,
+                        movements: [...state.movements, ...r.movements],
+                        nextMovementBefore: r.nextBefore,
+                      });
+                    } catch (e) {
+                      setError(
+                        e instanceof Error
+                          ? e.message
+                          : "Could not load stock history.",
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Load older stock movements
+                </button>
+              )}
             </div>
           )}
         </>

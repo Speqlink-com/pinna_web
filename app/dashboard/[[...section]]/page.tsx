@@ -15,12 +15,28 @@ export default async function DashboardPage({
   const section = parts[0] ?? "overview";
   const allowed =
     user.role === "USER"
-      ? ["overview", "saved", "messages", "settings"]
+      ? ["overview", "saved", "requests", "updates", "messages", "settings"]
       : user.role === "BUSINESS"
-        ? ["overview", "portfolios", "messages", "settings"]
+        ? [
+            "overview",
+            "portfolios",
+            "locations",
+            "staff",
+            "requests",
+            "updates",
+            "messages",
+            "settings",
+          ]
         : user.role === "SUPER_ADMIN"
-          ? ["overview", "applications", "clients", "team", "settings"]
-          : ["overview", "applications", "clients", "settings"];
+          ? [
+              "overview",
+              "applications",
+              "clients",
+              "insurance",
+              "team",
+              "settings",
+            ]
+          : ["overview", "applications", "clients", "insurance", "settings"];
   if (!allowed.includes(section)) notFound();
   return (
     <Dashboard key={`${user.id}:${section}`} user={user} section={section} />
