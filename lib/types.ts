@@ -29,6 +29,17 @@ export const portfolioTypes = [
   "Other service",
 ] as const;
 export type Portfolio = {
+  availability_confirmed_at?: string | null;
+  availability_fresh?: boolean;
+  accepting_customers?: boolean;
+  opening_hours?: {
+    day: number;
+    closed: boolean;
+    allDay: boolean;
+    opens: string;
+    closes: string;
+    overnight: boolean;
+  }[];
   publicly_visible?: boolean;
   id: string;
   name: string;
@@ -90,6 +101,7 @@ export type Message = {
   sender_id: string;
   body: string;
   created_at: string;
+  client_message_id?: string | null;
 };
 export type DashboardData = {
   portfolios: Portfolio[];

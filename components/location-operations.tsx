@@ -130,6 +130,36 @@ export function LocationOperations({
       setBusy(false);
     }
   }
+  async function confirmAvailability(acceptingCustomers: boolean) {
+    if (!state || busy || dirty) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await api<State>(`portfolios/${id}/availability`, {
+        revision: state.revision,
+        acceptingCustomers,
+      });
+      setState(result);
+      setBaseline(fingerprint(result));
+      setMessage(
+        acceptingCustomers
+          ? "Availability confirmed. Customers can see your update during the saved opening hours."
+          : "Availability paused. Customers can still message you.",
+      );
+      try {
+        await onSaved();
+      } catch {
+        /* The committed confirmation remains visible here. */
+      }
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Could not confirm availability.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   function service(index: number, patch: Partial<Offering>) {
     setState((s) =>
       s
@@ -232,6 +262,35 @@ export function LocationOperations({
                 Confirm at least every {state.freshnessHours} hours to keep
                 availability current.
               </p>
+              <div className="client-inline-actions">
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={busy || dirty || state.openingHours.length !== 7}
+                  onClick={() => void confirmAvailability(true)}
+                >
+                  Confirm accepting customers
+                </button>
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={busy || dirty || !state.acceptingCustomers}
+                  onClick={() => void confirmAvailability(false)}
+                >
+                  Pause availability
+                </button>
+              </div>
+              {dirty && (
+                <p>
+                  Save your operating edits before using quick confirmation.
+                </p>
+              )}
+              {state.openingHours.length !== 7 && (
+                <p>
+                  Set a weekly schedule below, then save it to publish your
+                  availability.
+                </p>
+              )}
             </div>
             <h3>Services & products</h3>
             <label className="client-field">

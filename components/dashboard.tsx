@@ -5,7 +5,6 @@ import { ServiceRequests, RequestComposer } from "./service-requests";
 import { InsuranceAdmin, useInsuranceCatalogue } from "./insurance-controls";
 import Link from "next/link";
 import { LocationMap, type Point } from "./location-map";
-import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
@@ -28,7 +27,6 @@ import {
   FileCheck2,
   X,
   LoaderCircle,
-  Send,
   Stethoscope,
   FlaskConical,
   Truck,
@@ -49,13 +47,15 @@ import { IdentitySecurity } from "./identity-security";
 import { SessionConfirmation } from "./session-confirmation";
 import { Brand } from "./brand";
 import { api } from "@/lib/api";
+import { Messages } from "./messages";
+import { ActionFeedback } from "./action-feedback";
+import { availabilityLabel } from "@/lib/availability";
 import {
   portfolioTypes,
   type User,
   type Portfolio,
   type Provider,
   type DashboardData,
-  type Message,
 } from "@/lib/types";
 import { previewData, previewProviders } from "@/lib/preview";
 const categoryIcon = (category: string): LucideIcon =>
@@ -579,6 +579,7 @@ export function Dashboard({
                   data={data}
                   preview={preview}
                   notify={notify}
+                  onChanged={refresh}
                 />
               ) : !isBusiness && !isAdmin ? (
                 <Discovery
@@ -1043,6 +1044,8 @@ function Discovery({
     [locating, setLocating] = useState(false),
     [details, setDetails] = useState<Provider | null>(null),
     [pending, setPending] = useState("");
+  const [pendingLabel, setPendingLabel] = useState("Updating provider…");
+  const providerAction = useRef(false);
   const { catalogue: insuranceCatalogue, error: insuranceError } =
     useInsuranceCatalogue();
   const searchSequence = useRef(0);
@@ -1183,6 +1186,9 @@ function Discovery({
       );
       return;
     }
+    if (providerAction.current) return;
+    providerAction.current = true;
+    setPendingLabel("Updating saved providers…");
     setPending(p.id);
     try {
       await api("saved", { portfolioId: p.id, save: !saved.includes(p.id) });
@@ -1199,6 +1205,7 @@ function Discovery({
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save provider.");
     } finally {
+      providerAction.current = false;
       setPending("");
     }
   }
@@ -1207,6 +1214,10 @@ function Discovery({
       notify("Preview connection only. Sign in to contact a real provider.");
       return;
     }
+    if (providerAction.current) return;
+    providerAction.current = true;
+    setError("");
+    setPendingLabel("Opening conversation…");
     setPending(p.id);
     try {
       const result = await api<{ id: string }>("conversations", {
@@ -1216,6 +1227,7 @@ function Discovery({
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not connect.");
     } finally {
+      providerAction.current = false;
       setPending("");
     }
   }
@@ -1472,11 +1484,12 @@ function Discovery({
           ) : null}
         </form>
       ) : null}
-      {error ? (
-        <div className="notice error" role="alert">
-          {error}
-        </div>
-      ) : null}
+      <ActionFeedback
+        busy={Boolean(pending)}
+        pending={pendingLabel}
+        error={error}
+        onDismiss={() => setError("")}
+      />
       <div className="results-heading">
         <div>
           <h2>{savedOnly ? "Your shortlist" : "Explore your options"}</h2>
@@ -1558,29 +1571,12 @@ function Discovery({
                     ? "Distance unavailable"
                     : `${p.distance.toFixed(1)} km away`}
                 </div>
-                {p.is_open !== undefined && (
-                  <span
-                    className={`availability-label ${p.is_open ? "" : "closed"}`}
-                  >
-                    {p.is_open
-                      ? "Within opening hours"
-                      : p.accepting_customers === false
-                        ? "Temporarily unavailable"
-                        : "Closed now"}
-                  </span>
-                )}
-                {p.availability_fresh !== undefined && (
-                  <p className="small-muted">
-                    {p.availability_fresh
-                      ? "Availability recently confirmed"
-                      : p.availability_confirmed_at
-                        ? "Availability confirmation is stale"
-                        : "Availability not yet confirmed"}
-                    {p.availability_confirmed_at
-                      ? ` · ${new Date(p.availability_confirmed_at).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })} EAT`
-                      : ""}
-                  </p>
-                )}
+                <span
+                  className={`availability-label ${availabilityLabel(p).confirmed ? "" : "closed"}`}
+                >
+                  {availabilityLabel(p).label}
+                </span>
+                <p className="small-muted">{availabilityLabel(p).detail}</p>
                 <div className="insurance-tags">
                   {p.insurance.length ? (
                     p.insurance
@@ -1610,7 +1606,12 @@ function Discovery({
                     onClick={() => connect(p)}
                     aria-label={`Connect with ${p.name}`}
                   >
-                    <ArrowUpRight size={20} />
+                    {pending === p.id ? (
+                      <LoaderCircle size={18} className="spin" />
+                    ) : (
+                      <MessagesSquare size={18} />
+                    )}
+                    <span>Message provider</span>
                   </button>
                 </div>
               </article>
@@ -1674,22 +1675,18 @@ function Discovery({
             <a className="button secondary" href={`tel:${details.phone}`}>
               Call provider
             </a>
+            {pending === details.id && <p role="status">{pendingLabel}</p>}
+            {error && <p role="alert">{error}</p>}
             <h4>Insurance plans</h4>
             <div className="insurance-tags">
               {details.insurance.map((p) => (
                 <span key={p}>{p}</span>
               ))}
             </div>
-            {details.availability_fresh !== undefined && (
-              <p className="notice">
-                {details.availability_fresh
-                  ? "Availability recently confirmed."
-                  : "Availability needs reconfirmation; contact the provider."}
-                {details.availability_confirmed_at
-                  ? ` Last confirmed ${new Date(details.availability_confirmed_at).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })} EAT.`
-                  : ""}
-              </p>
-            )}
+            <p className="notice">
+              {availabilityLabel(details).label}.{" "}
+              {availabilityLabel(details).detail}
+            </p>
             <h4>Services & listed prices</h4>
             {details.services.map((s) => (
               <div className="service-line" key={s.name}>
@@ -2204,299 +2201,6 @@ function Account({ user, preview }: { user: User; preview: boolean }) {
         </div>
       </section>
       {!preview && <IdentitySecurity user={user} />}
-    </>
-  );
-}
-function Messages({
-  user,
-  data,
-  preview,
-  notify,
-}: {
-  user: User;
-  data: DashboardData;
-  preview: boolean;
-  notify: (s: string) => void;
-}) {
-  const requested = useSearchParams().get("conversation");
-  const [threadPickerOpen, setThreadPickerOpen] = useState(false);
-  const threadPickerTrigger = useRef<HTMLButtonElement>(null);
-  const [selectedConversation, setActive] = useState(
-      data.conversations.find((c) => c.id === requested)?.id ??
-        data.conversations[0]?.id ??
-        "",
-    ),
-    [messages, setMessages] = useState<Message[]>(() =>
-      preview
-        ? [
-            {
-              id: "demo-message",
-              sender_id: user.role === "USER" ? user.id : "preview-customer",
-              body: "Hello, do you accept my Jubilee plan for a consultation?",
-              created_at: "2026-11-09T08:30:00Z",
-            },
-          ]
-        : [],
-    ),
-    [text, setText] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(false);
-  const active = data.conversations.some((c) => c.id === selectedConversation)
-    ? selectedConversation
-    : (data.conversations[0]?.id ?? "");
-  useEffect(() => {
-    let live = true;
-    if (!active || preview) return;
-    const load = () => {
-      if (document.visibilityState === "hidden") return;
-      api<{ messages: Message[] }>(`conversations/${active}`)
-        .then((r) => {
-          if (live) {
-            setMessages(r.messages);
-            const received = r.messages
-              .filter((m) => m.sender_id !== user.id)
-              .at(-1);
-            if (received)
-              void api(`conversations/${active}/read`, {
-                lastMessageId: received.id,
-              }).catch(() => {});
-            setError("");
-          }
-        })
-        .catch((e) => {
-          if (live) setError(e.message);
-        })
-        .finally(() => {
-          if (live) setLoading(false);
-        });
-    };
-    load();
-    const timer = setInterval(load, 5000);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, [active, preview, user.id]);
-  async function send(e: FormEvent) {
-    e.preventDefault();
-    if (!text.trim()) return;
-    setBusy(true);
-    setError("");
-    try {
-      if (!preview) {
-        await api(`conversations/${active}`, { message: text });
-        const result = await api<{ messages: Message[] }>(
-          `conversations/${active}`,
-        );
-        setMessages(result.messages);
-      } else
-        setMessages((m) => [
-          ...m,
-          {
-            id: `${Date.now()}`,
-            sender_id: user.id,
-            body: text.trim(),
-            created_at: new Date().toISOString(),
-          },
-        ]);
-      setText("");
-      if (preview) notify("Preview message only. Nothing was sent.");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Message could not be sent.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  const conversation = data.conversations.find((c) => c.id === active);
-  return (
-    <>
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">KEEP THE CONVERSATION GOING</div>
-          <h1>Your connections.</h1>
-          <p>Ask about services, confirm coverage, and plan your next step.</p>
-        </div>
-      </div>
-      <div className="messages-panel panel">
-        <div className="mobile-conversation-toolbar">
-          <button
-            type="button"
-            className="text-link"
-            ref={threadPickerTrigger}
-            aria-expanded={threadPickerOpen}
-            aria-controls="conversation-list"
-            onClick={() => setThreadPickerOpen((value) => !value)}
-          >
-            <PremiumIcon name="chevron" size={13} />
-            {threadPickerOpen
-              ? "Back to conversation"
-              : "Choose a conversation"}
-            <span>{data.conversations.length}</span>
-          </button>
-        </div>
-        <aside
-          className={`conversation-list ${threadPickerOpen ? "conversation-list-open" : ""}`}
-          id="conversation-list"
-          aria-label="Conversations"
-        >
-          <div className="conversation-heading">
-            Messages <span>{data.conversations.length}</span>
-          </div>
-          {data.conversations.length ? (
-            data.conversations.map((c) => (
-              <button
-                className={`conversation-item ${active === c.id ? "active" : ""}`}
-                disabled={busy}
-                key={c.id}
-                onClick={() => {
-                  setThreadPickerOpen(false);
-                  requestAnimationFrame(() =>
-                    threadPickerTrigger.current?.focus(),
-                  );
-                  if (active !== c.id) {
-                    setMessages([]);
-                    setError("");
-                    setLoading(!preview);
-                    setActive(c.id);
-                  }
-                }}
-              >
-                <div className="avatar">
-                  {
-                    (user.role === "BUSINESS"
-                      ? c.customer_name
-                      : c.provider_name)[0]
-                  }
-                </div>
-                <div>
-                  <strong>
-                    {user.role === "BUSINESS"
-                      ? `${c.customer_name} · ${c.provider_name}`
-                      : c.provider_name}
-                  </strong>
-                  <p>{c.last_message ?? "Start a conversation"}</p>
-                  {Boolean(c.unread_count) && (
-                    <span className="client-status">
-                      {c.unread_count} unread
-                    </span>
-                  )}
-                </div>
-              </button>
-            ))
-          ) : (
-            <p className="subtle-empty">No conversations yet.</p>
-          )}
-        </aside>
-        <section className="chat-area">
-          {active ? (
-            <>
-              <div className="chat-header">
-                <div className="avatar">
-                  <MessagesSquare size={18} />
-                </div>
-                <div>
-                  <strong>
-                    {user.role === "BUSINESS"
-                      ? conversation?.customer_name
-                      : conversation?.provider_name}
-                  </strong>
-                  <span>Direct conversation</span>
-                </div>
-                {!preview ? (
-                  <button
-                    className="text-link"
-                    onClick={async () => {
-                      setError("");
-                      try {
-                        setMessages(
-                          (
-                            await api<{ messages: Message[] }>(
-                              `conversations/${active}`,
-                            )
-                          ).messages,
-                        );
-                      } catch (e) {
-                        setError(
-                          e instanceof Error
-                            ? e.message
-                            : "Could not refresh messages.",
-                        );
-                      }
-                    }}
-                  >
-                    Refresh
-                  </button>
-                ) : null}
-              </div>
-              <div className="chat-notice">
-                <PremiumIcon name="lock" size={15} /> Share only the information
-                needed for your enquiry.
-              </div>
-              <div
-                className="chat-messages"
-                role="log"
-                aria-label="Conversation messages"
-              >
-                {loading ? (
-                  <LoaderCircle className="spin" />
-                ) : (
-                  messages.map((m) => (
-                    <div
-                      key={m.id}
-                      className={`message ${m.sender_id === user.id ? "outgoing" : "incoming"}`}
-                    >
-                      <p>{m.body}</p>
-                      <time>
-                        {new Intl.DateTimeFormat("en-KE", {
-                          hour: "numeric",
-                          minute: "2-digit",
-                          timeZone: "Africa/Nairobi",
-                        }).format(new Date(m.created_at))}
-                      </time>
-                    </div>
-                  ))
-                )}
-              </div>
-              {error ? (
-                <div className="notice error" role="alert">
-                  {error}
-                </div>
-              ) : null}
-              <form className="chat-composer" onSubmit={send}>
-                <label htmlFor="message" className="sr-only">
-                  Your message
-                </label>
-                <input
-                  id="message"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder="Write a message…"
-                  required
-                  maxLength={3000}
-                />
-                <button
-                  className="button primary"
-                  disabled={busy || loading || !text.trim()}
-                  aria-label="Send message"
-                >
-                  {busy ? (
-                    <LoaderCircle size={17} className="spin" />
-                  ) : (
-                    <Send size={17} />
-                  )}
-                </button>
-              </form>
-            </>
-          ) : (
-            <Empty
-              icon={MessagesSquare}
-              title="A connection starts with hello."
-              description="Find a provider and start a conversation to see it here."
-            />
-          )}
-        </section>
-      </div>
     </>
   );
 }

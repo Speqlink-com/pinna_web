@@ -1,4 +1,5 @@
 "use client";
+import { BusinessAvailability } from "./business-availability";
 import { WorkspaceActivity } from "./workspace-activity";
 import Link from "next/link";
 import {
@@ -149,6 +150,7 @@ export function ProviderOverview({
           </div>
         </div>
       </section>
+      {!preview && <BusinessAvailability portfolios={data.portfolios} />}
       {!preview && <WorkspaceActivity compact />}
       <section
         className="provider-metric-grid"
