@@ -381,3 +381,21 @@
 .ops-hours[open] summary {
   margin-bottom: 16px;
 }
+.registration-attestation {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  background: #eef7f6;
+  border: 1px solid #b9d3d5;
+  border-radius: 10px;
+  line-height: 1.6;
+  font-weight: 600;
+}
+.registration-attestation input {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  margin-top: 3px;
+  accent-color: #12677b;
+}

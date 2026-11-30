@@ -89,12 +89,12 @@ export function IdentityAdmin({
         <div>
           <h2>
             {kind === "clients"
-              ? "Business account approval"
+              ? "Business account access"
               : "Admin account access"}
           </h2>
           <p>
             {kind === "clients"
-              ? "Review who may sign in as a Pinnaa Business client. Portfolio publication is reviewed separately."
+              ? "Business owners can sign in to complete registration. Open Applications to approve their submitted business registrations."
               : "Manage issued accounts. Only the platform owner can create or disable administrators."}
           </p>
         </div>

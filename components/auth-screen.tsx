@@ -175,7 +175,9 @@ export function AuthScreen({
       "Google sign-in is not configured yet. You can use your email instead.",
     "google-failed": "Google sign-in could not be completed. Please try again.",
     "existing-account":
-      "This email already has a password account. Sign in with that password.",
+      "Sign in with your email once, then connect Google from Account settings.",
+    "google-link-required":
+      "For this email provider, sign in with your password once and connect Google from Account settings. Future sign-ins can use Google.",
     "register-first":
       "No pinnaa account is linked to this Google account yet. Create an account first.",
   };

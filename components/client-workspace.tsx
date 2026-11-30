@@ -77,14 +77,7 @@ function empty(profile: BusinessProfile | null): PortfolioForm {
     latitude: null,
     longitude: null,
     categoryDetails: {},
-    openingHours: days.map((_, day) => ({
-      day,
-      closed: day === 6,
-      allDay: false,
-      opens: "09:00",
-      closes: "17:00",
-      overnight: false,
-    })),
+    openingHours: [],
     revision: 0,
   };
 }
@@ -110,8 +103,7 @@ function normalize(p: ClientPortfolio): PortfolioForm {
     latitude: p.latitude,
     longitude: p.longitude,
     categoryDetails: p.category_details,
-    openingHours:
-      p.opening_hours.length === 7 ? p.opening_hours : empty(null).openingHours,
+    openingHours: p.opening_hours,
     revision: p.revision,
   };
 }
@@ -185,8 +177,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [reviewNote, setReviewNote] = useState(""),
-    [reviewed, setReviewed] = useState<string[]>([]),
-    [downloaded, setDownloaded] = useState<string[]>([]),
+    [registrationChecked, setRegistrationChecked] = useState(false),
     [pending, setPending] = useState("");
   const [catalogueSearch, setCatalogueSearch] = useState("");
   const [cataloguePage, setCataloguePage] = useState(0);
@@ -243,7 +234,13 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
               "history",
               ...(business ? ["operations"] : []),
             ];
-            setTab(tabs.includes(requestedTab) ? requestedTab : "details");
+            setTab(
+              !business
+                ? "documents"
+                : tabs.includes(requestedTab)
+                  ? requestedTab
+                  : "details",
+            );
           }
           if (business && create) {
             setDetail(null);
@@ -313,9 +310,9 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     const result = await api<ClientDetail>(`portfolios/${id}`);
     setDetail(result);
     setForm(normalize(result.portfolio));
-    setReviewed([]);
-    setDownloaded([]);
+    if (!business) setTab("documents");
     setReviewNote("");
+    setRegistrationChecked(false);
     setPending("");
   }
   async function persist() {
@@ -328,9 +325,25 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
         Array.isArray(v) ? v.filter((x) => x.trim()) : v,
       ]),
     );
+    const catalogueOnly =
+      detail?.portfolio.status === "APPROVED" && tab === "services";
     const result = await api<{ portfolio: ClientPortfolio; message: string }>(
-      detail ? `portfolios/${detail.portfolio.id}` : "portfolios",
-      detail ? { ...draft, revision } : draft,
+      catalogueOnly
+        ? `portfolios/${detail!.portfolio.id}/catalogue`
+        : detail
+          ? `portfolios/${detail.portfolio.id}`
+          : "portfolios",
+      catalogueOnly
+        ? {
+            revision,
+            services: draft.services,
+            insurance: draft.insurance,
+            insuranceProviderIds: draft.insuranceProviderIds,
+            insurancePlanIds: draft.insurancePlanIds,
+          }
+        : detail
+          ? { ...draft, revision }
+          : draft,
     );
     await open(result.portfolio.id);
     await refresh();
@@ -347,6 +360,13 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     !detail?.portfolio.archived_at &&
     (!detail ||
       ["DRAFT", "CHANGES_REQUESTED"].includes(detail.portfolio.status));
+  const catalogueEditable =
+    editable ||
+    Boolean(
+      business &&
+      detail?.portfolio.status === "APPROVED" &&
+      !detail.portfolio.archived_at,
+    );
   async function download(doc: Evidence) {
     const response = await fetch(
       `/api/v1/portfolios/${detail!.portfolio.id}/documents/${doc.id}/download`,
@@ -368,7 +388,6 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     link.download = doc.filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setDownloaded((value) => [...new Set([...value, doc.id])]);
   }
   async function action(actionName: string) {
     if (!detail) return;
@@ -384,9 +403,11 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     if (!detail) return;
     await api(`portfolios/${detail.portfolio.id}/review/${value}`, {
       revision: detail.portfolio.revision,
-      note: reviewNote,
-      checked: true,
-      reviewedDocumentIds: reviewed,
+      note:
+        reviewNote.trim() ||
+        "Business registration details and verification documents reviewed.",
+      checked: registrationChecked,
+      reviewedDocumentIds: detail.documents.map((d) => d.id),
     });
     await open(detail.portfolio.id);
     await refresh();
@@ -521,7 +542,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                     <strong>Start with your business identity.</strong>
                     <p>
                       Complete your owner profile, register each business
-                      location, add its map pin, services and evidence, then
+                      location, add its map pin and verification documents, then
                       submit it for pinnaa review. Each location is approved
                       separately.
                     </p>
@@ -638,7 +659,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                           onClick={() =>
                             run(async () => {
                               await open(p.id);
-                              setTab("details");
+                              setTab(business ? "details" : "documents");
                             })
                           }
                         >
@@ -658,7 +679,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                     </h2>
                     <p>
                       {business
-                        ? "Add a service location, set its offerings and prices, then submit it for verification."
+                        ? "Add your business details, location and verification documents. Products, prices and hours can wait."
                         : "Submitted portfolios will appear when a business is ready for review."}
                     </p>
                   </div>
@@ -740,8 +761,8 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
             <nav className="client-editor-nav" aria-label="Portfolio sections">
               {[
                 ["details", "Portfolio details"],
-                ["services", "Services & insurance"],
-                ["location", "Location & hours"],
+                ["services", "Products & insurance (optional)"],
+                ["location", "Location & optional hours"],
                 ["documents", "Verification documents"],
                 ["history", "Review history"],
                 ...(business && detail
@@ -846,7 +867,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                       <div className="client-field-wide">
                         <Field
                           label="About this portfolio"
-                          hint="Use at least 40 characters before submitting for review."
+                          hint="Optional. You can add more about your services later."
                         >
                           <textarea
                             value={form.description}
@@ -860,97 +881,102 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                         </Field>
                       </div>
                     </fieldset>
-                    <h3 className="client-subheading">
-                      {form.category} details
-                    </h3>
-                    <fieldset
-                      disabled={!editable || busy}
-                      className="client-fields"
-                    >
-                      {options?.categories[form.category]?.map((field) => (
-                        <Field
-                          key={field.key}
-                          label={field.label}
-                          hint={
-                            field.type === "list"
-                              ? "Separate items with commas."
-                              : undefined
-                          }
-                        >
-                          {field.type === "boolean" ? (
-                            <select
-                              value={
-                                form.categoryDetails[field.key] === undefined
-                                  ? ""
-                                  : String(form.categoryDetails[field.key])
-                              }
-                              onChange={(e) =>
-                                patch("categoryDetails", {
-                                  ...form.categoryDetails,
-                                  [field.key]: e.target.value === "true",
-                                })
-                              }
-                            >
-                              <option value="" disabled>
-                                Choose an option
-                              </option>
-                              <option value="true">Yes</option>
-                              <option value="false">No</option>
-                            </select>
-                          ) : field.type === "select" ? (
-                            <select
-                              value={String(
-                                form.categoryDetails[field.key] ?? "",
-                              )}
-                              onChange={(e) =>
-                                patch("categoryDetails", {
-                                  ...form.categoryDetails,
-                                  [field.key]: e.target.value,
-                                })
-                              }
-                            >
-                              <option value="" disabled>
-                                Choose an option
-                              </option>
-                              {field.options?.map((o) => (
-                                <option key={o}>{o}</option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              type={field.type === "number" ? "number" : "text"}
-                              min={field.type === "number" ? 1 : undefined}
-                              max={field.type === "number" ? 500 : undefined}
-                              value={
-                                Array.isArray(form.categoryDetails[field.key])
-                                  ? (
-                                      form.categoryDetails[
-                                        field.key
-                                      ] as string[]
-                                    ).join(", ")
-                                  : String(
-                                      form.categoryDetails[field.key] ?? "",
-                                    )
-                              }
-                              maxLength={field.type === "list" ? 2000 : 500}
-                              onChange={(e) =>
-                                patch("categoryDetails", {
-                                  ...form.categoryDetails,
-                                  [field.key]:
-                                    field.type === "list"
-                                      ? e.target.value
-                                          .split(",")
-                                          .map((v) => v.trim())
-                                      : field.type === "number"
-                                        ? Number(e.target.value)
-                                        : e.target.value,
-                                })
-                              }
-                            />
-                          )}
-                        </Field>
-                      ))}
-                    </fieldset>
+                    <details className="ops-hours">
+                      <summary>Additional service details — optional</summary>
+                      <h3 className="client-subheading">
+                        {form.category} details
+                      </h3>
+                      <fieldset
+                        disabled={!editable || busy}
+                        className="client-fields"
+                      >
+                        {options?.categories[form.category]?.map((field) => (
+                          <Field
+                            key={field.key}
+                            label={field.label}
+                            hint={
+                              field.type === "list"
+                                ? "Separate items with commas."
+                                : undefined
+                            }
+                          >
+                            {field.type === "boolean" ? (
+                              <select
+                                value={
+                                  form.categoryDetails[field.key] === undefined
+                                    ? ""
+                                    : String(form.categoryDetails[field.key])
+                                }
+                                onChange={(e) =>
+                                  patch("categoryDetails", {
+                                    ...form.categoryDetails,
+                                    [field.key]: e.target.value === "true",
+                                  })
+                                }
+                              >
+                                <option value="" disabled>
+                                  Choose an option
+                                </option>
+                                <option value="true">Yes</option>
+                                <option value="false">No</option>
+                              </select>
+                            ) : field.type === "select" ? (
+                              <select
+                                value={String(
+                                  form.categoryDetails[field.key] ?? "",
+                                )}
+                                onChange={(e) =>
+                                  patch("categoryDetails", {
+                                    ...form.categoryDetails,
+                                    [field.key]: e.target.value,
+                                  })
+                                }
+                              >
+                                <option value="" disabled>
+                                  Choose an option
+                                </option>
+                                {field.options?.map((o) => (
+                                  <option key={o}>{o}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                type={
+                                  field.type === "number" ? "number" : "text"
+                                }
+                                min={field.type === "number" ? 1 : undefined}
+                                max={field.type === "number" ? 500 : undefined}
+                                value={
+                                  Array.isArray(form.categoryDetails[field.key])
+                                    ? (
+                                        form.categoryDetails[
+                                          field.key
+                                        ] as string[]
+                                      ).join(", ")
+                                    : String(
+                                        form.categoryDetails[field.key] ?? "",
+                                      )
+                                }
+                                maxLength={field.type === "list" ? 2000 : 500}
+                                onChange={(e) =>
+                                  patch("categoryDetails", {
+                                    ...form.categoryDetails,
+                                    [field.key]:
+                                      field.type === "list"
+                                        ? e.target.value
+                                            .split(",")
+                                            .map((v) => v.trim())
+                                        : field.type === "number"
+                                          ? Number(e.target.value)
+                                          : e.target.value,
+                                  })
+                                }
+                              />
+                            )}
+                          </Field>
+                        ))}
+                      </fieldset>{" "}
+                    </details>
                   </>
                 )}
                 {tab === "services" && (
@@ -960,7 +986,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                       title="Help customers compare"
                       description="List the services or products available at this location. Prices are in Kenyan shillings."
                     />
-                    <fieldset disabled={!editable || busy}>
+                    <fieldset disabled={!catalogueEditable || busy}>
                       <label className="client-field">
                         Find an offering
                         <input
@@ -1120,7 +1146,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                                   step="0.01"
                                   disabled={
                                     service.priceType === "quote" ||
-                                    !editable ||
+                                    !catalogueEditable ||
                                     busy
                                   }
                                   value={service.price ?? ""}
@@ -1142,7 +1168,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                                   }
                                 />
                               </Field>
-                              {editable && (
+                              {catalogueEditable && (
                                 <button
                                   className="icon-button"
                                   type="button"
@@ -1188,7 +1214,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                           Next offerings
                         </button>
                       </div>
-                      {editable && (
+                      {catalogueEditable && (
                         <button
                           className="button secondary"
                           type="button"
@@ -1367,24 +1393,50 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                           current location
                         </button>
                       )}
-                      <h3 className="client-subheading">Opening hours</h3>
-                      <div className="client-hours">
-                        {form.openingHours.map((hours, index) => (
-                          <HoursRow
-                            key={hours.day}
-                            hours={hours}
-                            disabled={!editable || busy}
-                            onChange={(value) =>
+                      <details className="ops-hours">
+                        <summary>
+                          Opening hours — optional, set up later
+                        </summary>
+                        {!form.openingHours.length && editable && (
+                          <button
+                            type="button"
+                            className="button secondary"
+                            onClick={() =>
                               patch(
                                 "openingHours",
-                                form.openingHours.map((h, i) =>
-                                  i === index ? value : h,
-                                ),
+                                days.map((_, day) => ({
+                                  day,
+                                  closed: day === 6,
+                                  allDay: false,
+                                  opens: "09:00",
+                                  closes: "17:00",
+                                  overnight: false,
+                                })),
                               )
                             }
-                          />
-                        ))}
-                      </div>
+                          >
+                            Add weekly hours
+                          </button>
+                        )}
+                        <h3 className="client-subheading">Opening hours</h3>
+                        <div className="client-hours">
+                          {form.openingHours.map((hours, index) => (
+                            <HoursRow
+                              key={hours.day}
+                              hours={hours}
+                              disabled={!editable || busy}
+                              onChange={(value) =>
+                                patch(
+                                  "openingHours",
+                                  form.openingHours.map((h, i) =>
+                                    i === index ? value : h,
+                                  ),
+                                )
+                              }
+                            />
+                          ))}
+                        </div>
+                      </details>
                     </fieldset>
                   </>
                 )}
@@ -1461,28 +1513,6 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                                   </button>
                                 )}
                               </div>
-                              {!business &&
-                                ["SUBMITTED", "ADMIN_RECOMMENDED"].includes(
-                                  detail.portfolio.status,
-                                ) && (
-                                  <label className="client-check">
-                                    <input
-                                      type="checkbox"
-                                      disabled={!downloaded.includes(doc.id)}
-                                      checked={reviewed.includes(doc.id)}
-                                      onChange={(e) =>
-                                        setReviewed(
-                                          e.target.checked
-                                            ? [...reviewed, doc.id]
-                                            : reviewed.filter(
-                                                (id) => id !== doc.id,
-                                              ),
-                                        )
-                                      }
-                                    />{" "}
-                                    I downloaded and reviewed this document
-                                  </label>
-                                )}
                             </article>
                           ))}
                         </div>
@@ -1580,11 +1610,34 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                     </ol>
                   </>
                 )}
-                {editable && tab !== "operations" && (
+                {((editable && tab !== "operations") ||
+                  (catalogueEditable && tab === "services")) && (
                   <div className="client-editor-footer">
                     <span>
-                      <ShieldCheck size={15} /> Saved privately until approved
+                      <ShieldCheck size={15} />{" "}
+                      {detail?.portfolio.status === "APPROVED"
+                        ? "Registration stays approved"
+                        : "Private until registration is approved"}
                     </span>
+                    {editable && ["details", "location"].includes(tab) && (
+                      <button
+                        type="button"
+                        className="button primary"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            const next =
+                              tab === "details" ? "location" : "documents";
+                            await persist();
+                            setTab(next);
+                          })
+                        }
+                      >
+                        Save & continue to{" "}
+                        {tab === "details" ? "location" : "documents"}
+                        <ChevronRight size={16} />
+                      </button>
+                    )}
                     <button
                       type="submit"
                       className="button primary"
@@ -1595,7 +1648,10 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                       ) : (
                         <Save size={17} />
                       )}{" "}
-                      Save draft
+                      {detail?.portfolio.status === "APPROVED" &&
+                      tab === "services"
+                        ? "Save catalogue"
+                        : "Save draft"}
                     </button>
                   </div>
                 )}
@@ -1610,8 +1666,8 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                     </h2>
                     <p>
                       {business
-                        ? "Publication requires Admin review and final Super Admin approval."
-                        : "Check the registration, licence, service location, prices and insurance details before deciding."}
+                        ? "An Admin or Super Admin reviews and approves your registration."
+                        : "Check the business identity, service location and verification documents. Operational setup is optional."}
                     </p>
                   </div>
                   {!business && (
@@ -1666,11 +1722,13 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                             });
                             await open(saved.id);
                             await refresh();
-                            setMessage("Portfolio submitted for Admin review.");
+                            setMessage(
+                              "Registration submitted for Admin approval.",
+                            );
                           })
                         }
                       >
-                        <Send size={16} /> Save & submit for review
+                        <Send size={16} /> Submit registration
                       </button>
                     </>
                   )}
@@ -1679,7 +1737,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                       detail.portfolio.status,
                     ) && (
                       <>
-                        <Field label="Review note / rationale">
+                        <Field label="Decision note (optional for approval)">
                           <textarea
                             value={reviewNote}
                             onChange={(e) => setReviewNote(e.target.value)}
@@ -1689,40 +1747,37 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                             placeholder="Record your checks and explain this decision to the business."
                           />
                         </Field>
+                        {detail.portfolio.status !== "APPROVED" && (
+                          <label className="registration-attestation">
+                            <input
+                              type="checkbox"
+                              checked={registrationChecked}
+                              onChange={(e) =>
+                                setRegistrationChecked(e.target.checked)
+                              }
+                            />
+                            I have checked the business registration, location
+                            and current verification documents.
+                          </label>
+                        )}
                         <p className="client-review-check-hint">
-                          Download and mark each document as reviewed in
-                          Verification documents. Your decision applies to the
-                          locked submission shown above.
+                          Approve the registration here. Products, prices,
+                          insurance and availability can be set up later by the
+                          provider.
                         </p>
                         <div className="client-inline-actions">
-                          {user.role === "ADMIN" &&
-                            detail.portfolio.status === "SUBMITTED" && (
-                              <button
-                                className="button primary"
-                                disabled={
-                                  busy ||
-                                  reviewNote.trim().length < 10 ||
-                                  reviewed.length !== detail.documents.length
-                                }
-                                onClick={() => run(() => decision("recommend"))}
-                              >
-                                <ShieldCheck size={16} /> Recommend approval
-                              </button>
-                            )}
-                          {user.role === "SUPER_ADMIN" &&
-                            detail.portfolio.status === "ADMIN_RECOMMENDED" && (
-                              <button
-                                className="button primary"
-                                disabled={
-                                  busy ||
-                                  reviewNote.trim().length < 10 ||
-                                  reviewed.length !== detail.documents.length
-                                }
-                                onClick={() => run(() => decision("approve"))}
-                              >
-                                <CheckCircle2 size={16} /> Approve & publish
-                              </button>
-                            )}
+                          {["SUBMITTED", "ADMIN_RECOMMENDED"].includes(
+                            detail.portfolio.status,
+                          ) && (
+                            <button
+                              className="button primary"
+                              disabled={busy || !registrationChecked}
+                              onClick={() => run(() => decision("approve"))}
+                            >
+                              <CheckCircle2 size={16} />
+                              Approve registration
+                            </button>
+                          )}
                           {detail.portfolio.status !== "APPROVED" ? (
                             <button
                               className="button secondary"

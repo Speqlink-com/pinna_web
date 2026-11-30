@@ -1,3 +1,13 @@
+# Simpler registration and Google matching · 30 November 2026
+
+The owner requested direct Admin approval and optional operational setup. This supersedes earlier mandatory recommendation/final approval, catalogue and weekly-hours gates. Both Admin and Super Admin now review documents and approve directly, using a single attestation and an optional approval note. Verified identity, current evidence, account eligibility, revision checks, MFA, expiry and tenant boundaries remain enforced.
+
+Registration presents business details, location and private documents first, with optional service details/hours collapsed. Products, prices, insurance and availability can be set up later. Approved catalogue updates preserve publication and stable stock identities. Google sign-in/signup can use a matching existing Gmail/Workspace password account without changing its stored role or MFA; external-email Google identities use an explicit account-settings link once.
+
+See `pinna_infra/docs/REGISTRATION_SIMPLIFICATION.md` for the current contracts and Google email-authority policy.
+
+---
+
 # Provider operations increment · 28 November 2026
 
 The owner requested implementation of the provider progress gaps and explicitly left identity as it is. Provider and customer navigation now includes ticketed requests/appointments and unread updates. Business navigation adds an operating desk and per-location team controls; platform reviewers maintain the shared insurer/plan catalogue.

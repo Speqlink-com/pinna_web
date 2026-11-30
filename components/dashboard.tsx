@@ -187,8 +187,8 @@ export function Dashboard({
   const navigation = isAdmin
     ? [
         { key: "overview", label: "Overview", icon: LayoutGrid },
-        { key: "applications", label: "Applications", icon: FileCheck2 },
-        { key: "clients", label: "Business accounts", icon: ShieldCheck },
+        { key: "applications", label: "Registrations", icon: FileCheck2 },
+        { key: "clients", label: "Account access", icon: ShieldCheck },
         { key: "insurance", label: "Insurance catalogue", icon: ShieldCheck },
         ...(user.role === "SUPER_ADMIN"
           ? [{ key: "team", label: "Admin team", icon: Users }]
@@ -230,7 +230,7 @@ export function Dashboard({
         ? "Business overview"
         : "Discover care",
     portfolios: isBusiness ? "My businesses" : "My portfolios",
-    applications: "Portfolio applications",
+    applications: "Business registrations",
     clients: "Business accounts",
     team: "Admin team",
     saved: "Saved providers",
@@ -721,8 +721,8 @@ export function Dashboard({
                           <div>
                             <h3>Every connection starts with trust.</h3>
                             <p>
-                              Provider publication follows Admin review and
-                              Super Admin approval. Verification evidence must
+                              Provider registration is approved directly by an
+                              Admin or Super Admin. Verification evidence must
                               be reviewed before publication.
                             </p>
                           </div>
@@ -853,7 +853,7 @@ export function Dashboard({
                             <li>
                               <span>02</span>
                               <div>
-                                <strong>Recommend for approval</strong>
+                                <strong>Approve registration</strong>
                                 <p>
                                   Record the outcome and any required changes.
                                 </p>
@@ -862,8 +862,11 @@ export function Dashboard({
                             <li>
                               <span>03</span>
                               <div>
-                                <strong>Super Admin approval</strong>
-                                <p>Complete final checks before publication.</p>
+                                <strong>Notify the business owner</strong>
+                                <p>
+                                  The provider can add products and operating
+                                  hours later.
+                                </p>
                               </div>
                             </li>
                           </ol>
@@ -996,9 +999,9 @@ export function Dashboard({
             <div className="notice">
               <ShieldCheck size={17} />
               <p>
-                Publication requires private verification evidence, Admin
-                review, and final Super Admin approval. Evidence submission and
-                review are part of the next onboarding phase.
+                Registration requires business details and verification
+                documents reviewed by an Admin or Super Admin. Products, prices
+                and opening hours are optional setup.
               </p>
             </div>
           </div>

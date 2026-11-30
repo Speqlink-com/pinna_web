@@ -63,7 +63,7 @@ test("admin overview preserves server metrics and the exact approval/location ro
     );
     assert.equal(
       doc.querySelector(".provider-banner-link")?.getAttribute("href"),
-      "/dashboard/applications?status=ADMIN_RECOMMENDED",
+      "/dashboard/applications?status=SUBMITTED",
     );
     assert.doesNotMatch(doc.body.textContent ?? "", /bismart/i);
   } finally {

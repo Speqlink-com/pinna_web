@@ -58,16 +58,12 @@ export function AdminOverview({
           </h2>
           <p>
             {user.role === "SUPER_ADMIN"
-              ? "Review business recommendations, manage administrative access and keep every published location accountable."
-              : "Review business details and supporting evidence, request changes where needed and recommend eligible locations for approval."}
+              ? "Approve business registrations, manage administrative access and keep each published location accountable."
+              : "Check business details and documents, then approve registration or return it with a reason."}
           </p>
           <Link
             className="provider-banner-link"
-            href={
-              preview
-                ? base
-                : `${base}?status=${user.role === "SUPER_ADMIN" ? "ADMIN_RECOMMENDED" : "SUBMITTED"}`
-            }
+            href={preview ? base : `${base}?status=SUBMITTED`}
           >
             Continue reviewing <ArrowUpRight size={17} />
           </Link>
@@ -140,8 +136,8 @@ export function AdminOverview({
           <ShieldCheck size={28} />
           <h3>Clear evidence. Confident decisions.</h3>
           <p>
-            Review each location’s details and documents. Recommendation and
-            final approval remain separate steps.
+            Review business details and verification documents, then approve the
+            registration or return it with a clear reason.
           </p>
           <Link href="/help">
             Review guidance <ArrowUpRight size={15} />
