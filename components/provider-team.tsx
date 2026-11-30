@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { api } from "@/lib/api";
+import { ActionFeedback } from "./action-feedback";
 import type { User } from "@/lib/types";
 import { LocationOperations } from "./location-operations";
 const scopes = ["operations", "messages", "requests"];
@@ -70,7 +71,13 @@ export function ProviderTeam({
     try {
       const r = await api<{ message: string }>(path, body);
       setMessage(r.message);
-      await load();
+      try {
+        await load();
+      } catch {
+        setError(
+          "The access change was saved. The latest team view could not be loaded; refresh the view before making another change.",
+        );
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not update access.");
     } finally {
@@ -103,22 +110,21 @@ export function ProviderTeam({
             : "Invite colleagues and give them only the permissions they need at each location."}
         </p>
       </header>
-      {error && (
-        <div className="notice error" role="alert">
-          {error}
-          <button
-            className="text-link"
-            onClick={() => void load().catch((e) => setError(e.message))}
-          >
-            Retry
-          </button>
-        </div>
-      )}
-      {message && (
-        <p className="notice" role="status">
-          {message}
-        </p>
-      )}
+      <ActionFeedback
+        busy={busy}
+        pending="Updating business team…"
+        error={error}
+        message={message}
+        onDismiss={() => {
+          setError("");
+          setMessage("");
+        }}
+        onRetry={() =>
+          void load()
+            .then(() => setError(""))
+            .catch((e) => setError(e.message))
+        }
+      />
       {!data && !error && <p role="status">Loading locations…</p>}
       {data &&
         (operations ? (

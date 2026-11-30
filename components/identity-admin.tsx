@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { ActionFeedback } from "./action-feedback";
 import { api } from "@/lib/api";
 import type { User } from "@/lib/types";
 type Client = {
@@ -68,6 +69,7 @@ export function IdentityAdmin({
     };
   }, [kind, offset]);
   async function action(path: string, body: object) {
+    if (busy) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -94,21 +96,21 @@ export function IdentityAdmin({
           </h2>
           <p>
             {kind === "clients"
-              ? "Business owners can sign in to complete registration. Open Applications to approve their submitted business registrations."
+              ? "Business owners can sign in to complete registration. Open Registrations to approve their submitted business registrations."
               : "Manage issued accounts. Only the platform owner can create or disable administrators."}
           </p>
         </div>
       </div>
-      {error && (
-        <div className="notice error" role="alert">
-          {error}
-        </div>
-      )}
-      {message && (
-        <div className="notice" role="status">
-          {message}
-        </div>
-      )}
+      <ActionFeedback
+        busy={busy}
+        pending="Updating account access…"
+        error={error}
+        message={message}
+        onDismiss={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
       {loading ? (
         <p role="status">Loading accounts…</p>
       ) : items.length ? (
@@ -139,6 +141,7 @@ export function IdentityAdmin({
               </div>
               <button
                 className="button secondary"
+                disabled={busy}
                 onClick={() => {
                   setSelected(item);
                   setNote("");
@@ -157,6 +160,7 @@ export function IdentityAdmin({
         {offset > 0 && (
           <button
             className="button secondary"
+            disabled={busy || loading}
             onClick={() => {
               setLoading(true);
               setOffset(Math.max(0, offset - 50));
@@ -168,6 +172,7 @@ export function IdentityAdmin({
         {next !== null && (
           <button
             className="button secondary"
+            disabled={busy || loading}
             onClick={() => {
               setLoading(true);
               setOffset(next);
@@ -209,12 +214,12 @@ export function IdentityAdmin({
                       note.trim().length < 10 ||
                       (decision === "APPROVED" && !selected.verified_at)
                     }
-                    onClick={() =>
-                      action(`identity/clients/${selected.id}/decision`, {
+                    onClick={async () => {
+                      await action(`identity/clients/${selected.id}/decision`, {
                         decision,
                         note,
-                      })
-                    }
+                      });
+                    }}
                   >
                     {decision === "APPROVED"
                       ? "Approve sign-in"

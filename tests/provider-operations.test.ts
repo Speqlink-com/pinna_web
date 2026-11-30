@@ -176,7 +176,7 @@ test("operating edits survive section switches and protect leaving the location"
       return Response.json({ profile: null });
     if (path.includes("insurance/catalogue"))
       return Response.json({ providers: [], plans: [] });
-    if (path.endsWith("portfolios/" + id))
+    if (path.endsWith("portfolios/" + id)) {
       return Response.json({
         portfolio,
         businessProfile: null,
@@ -186,6 +186,7 @@ test("operating edits survive section switches and protect leaving the location"
         history: [],
         submissionSnapshot: null,
       });
+    }
     if (path.includes("/portfolios?"))
       return Response.json({
         portfolios: [portfolio],
@@ -328,110 +329,178 @@ test("a saved catalogue rename refreshes operating labels without detaching the 
   }
 });
 
-test("an admin can approve registration with one explicit attestation and no catalogue or download checklist", async () => {
-  const portfolio = {
-    id,
-    owner_id: "business-owner",
-    name: "Simple registration",
-    category: "Hospital / clinic",
-    county: "Nairobi",
-    address: "Synthetic road",
-    phone: "+254700000000",
-    registration_number: "LOCAL",
-    description: "",
-    licensing_authority: "Synthetic",
-    license_number: "LIC",
-    insurance: [],
-    services: [],
-    latitude: -1.3,
-    longitude: 36.8,
-    category_details: {},
-    opening_hours: [],
-    revision: 2,
-    updated_at: new Date().toISOString(),
-    verification_expires_on: null,
-    review_note: null,
-    archived_at: null,
-    status: "SUBMITTED",
-    created_at: new Date().toISOString(),
-  };
-  const docs = ["registration", "licence"].map((kind, i) => ({
-    id: `document-${i}`,
-    kind,
-    filename: kind + ".pdf",
-    media_type: "application/pdf",
-    byte_size: 80,
-    document_number: kind === "licence" ? "LIC" : "LOCAL",
-    issuing_authority: "Synthetic",
-    expires_on: kind === "licence" ? "2027-12-31" : null,
-    created_at: new Date().toISOString(),
-  }));
-  let approval: Record<string, unknown> | null = null;
-  globalThis.fetch = async (input, options) => {
-    const path = String(input);
-    if (path.endsWith("/review/approve")) {
-      approval = JSON.parse(String(options?.body));
-      portfolio.status = "APPROVED";
-      return Response.json({ message: "Approved" });
+for (const outcome of [
+  "success",
+  "rejected",
+  "refresh-failed",
+  "network-error",
+])
+  test(`registration approval shows visible progress and ${outcome} feedback`, async () => {
+    const portfolio = {
+      id,
+      owner_id: "business-owner",
+      name: "Simple registration",
+      category: "Hospital / clinic",
+      county: "Nairobi",
+      address: "Synthetic road",
+      phone: "+254700000000",
+      registration_number: "LOCAL",
+      description: "",
+      licensing_authority: "Synthetic",
+      license_number: "LIC",
+      insurance: [],
+      services: [],
+      latitude: -1.3,
+      longitude: 36.8,
+      category_details: {},
+      opening_hours: [],
+      revision: 2,
+      updated_at: new Date().toISOString(),
+      verification_expires_on: null,
+      review_note: null,
+      archived_at: null,
+      status: "SUBMITTED",
+      created_at: new Date().toISOString(),
+    };
+    const docs = ["registration", "licence"].map((kind, i) => ({
+      id: `document-${i}`,
+      kind,
+      filename: kind + ".pdf",
+      media_type: "application/pdf",
+      byte_size: 80,
+      document_number: kind === "licence" ? "LIC" : "LOCAL",
+      issuing_authority: "Synthetic",
+      expires_on: kind === "licence" ? "2027-12-31" : null,
+      created_at: new Date().toISOString(),
+    }));
+    let approval: Record<string, unknown> | null = null;
+    let calls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let committed = false;
+    globalThis.fetch = async (input, options) => {
+      const path = String(input);
+      if (path.endsWith("/review/approve")) {
+        calls++;
+        approval = JSON.parse(String(options?.body));
+        await gate;
+        if (outcome === "rejected")
+          return Response.json(
+            { error: "The registration changed. Reload the current version." },
+            { status: 409 },
+          );
+        if (outcome === "network-error") throw new TypeError("Network lost");
+        portfolio.status = "APPROVED";
+        committed = true;
+        return Response.json({ message: "Approved", revision: 3 });
+      }
+      if (path.includes("portfolios/options"))
+        return Response.json({
+          categories: { "Hospital / clinic": [] },
+          documentKinds: [],
+          maxDocumentBytes: 3000000,
+          currency: "KES",
+        });
+      if (path.endsWith("portfolios/" + id)) {
+        if (committed && outcome === "refresh-failed")
+          throw new TypeError("Read failed");
+        return Response.json({
+          portfolio,
+          businessProfile: null,
+          documents: docs,
+          requirements: [],
+          submissions: [],
+          history: [],
+          submissionSnapshot: null,
+        });
+      }
+      if (path.includes("/portfolios?"))
+        return Response.json({
+          portfolios: [portfolio],
+          counts: { SUBMITTED: 1 },
+          nextOffset: null,
+        });
+      throw Error("Unexpected " + path);
+    };
+    const { root, node } = mount();
+    try {
+      await act(async () =>
+        root.render(
+          createElement(ClientWorkspace, { user: { ...user, role: "ADMIN" } }),
+        ),
+      );
+      await settle();
+      assert.ok(
+        node.textContent?.includes("Evidence stays private"),
+        "Reviewer must land on documents",
+      );
+      const approve = button("Approve registration");
+      assert.equal(approve.disabled, true);
+      const check = node.querySelector<HTMLInputElement>(
+        ".registration-attestation input",
+      );
+      assert.ok(check);
+      await act(async () => check.click());
+      assert.equal(approve.disabled, false);
+      await act(async () => {
+        approve.click();
+        approve.click();
+      });
+      assert.equal(calls, 1, "Duplicate clicks must not repeat the decision");
+      assert.equal(approve.disabled, true);
+      assert.match(approve.textContent ?? "", /Approving/);
+      assert.match(
+        node.querySelector(".action-feedback")?.textContent ?? "",
+        /Approving registration/,
+      );
+      await act(async () => release());
+      await settle();
+      if (outcome === "rejected") {
+        assert.match(
+          node.querySelector("[role=alert]")?.textContent ?? "",
+          /registration changed/,
+        );
+        assert.equal(approve.disabled, false);
+        assert.equal(
+          check.checked,
+          true,
+          "A failed request retains the review attestation",
+        );
+      } else if (outcome === "network-error") {
+        assert.match(
+          node.querySelector("[role=alert]")?.textContent ?? "",
+          /No response received/,
+        );
+        assert.equal(
+          calls,
+          1,
+          "An uncertain mutation must never be retried automatically",
+        );
+      } else if (outcome === "refresh-failed") {
+        assert.match(
+          node.querySelector("[role=alert]")?.textContent ?? "",
+          /approved successfully/,
+        );
+        assert.ok(!node.textContent?.includes("Approve registration"));
+      } else {
+        assert.match(
+          node.querySelector(".action-feedback")?.textContent ?? "",
+          /Registration approved/,
+        );
+      }
+      assert.ok(approval);
+      assert.deepEqual(
+        (approval as Record<string, unknown>).reviewedDocumentIds,
+        docs.map((d) => d.id),
+      );
+      assert.equal((approval as Record<string, unknown>).checked, true);
+      assert.match(
+        String((approval as Record<string, unknown>).note),
+        /registration/,
+      );
+    } finally {
+      await cleanup(root, node);
     }
-    if (path.includes("portfolios/options"))
-      return Response.json({
-        categories: { "Hospital / clinic": [] },
-        documentKinds: [],
-        maxDocumentBytes: 3000000,
-        currency: "KES",
-      });
-    if (path.endsWith("portfolios/" + id))
-      return Response.json({
-        portfolio,
-        businessProfile: null,
-        documents: docs,
-        requirements: [],
-        submissions: [],
-        history: [],
-        submissionSnapshot: null,
-      });
-    if (path.includes("/portfolios?"))
-      return Response.json({
-        portfolios: [portfolio],
-        counts: { SUBMITTED: 1 },
-        nextOffset: null,
-      });
-    throw Error("Unexpected " + path);
-  };
-  const { root, node } = mount();
-  try {
-    await act(async () =>
-      root.render(
-        createElement(ClientWorkspace, { user: { ...user, role: "ADMIN" } }),
-      ),
-    );
-    await settle();
-    assert.ok(
-      node.textContent?.includes("Evidence stays private"),
-      "Reviewer must land on documents",
-    );
-    const approve = button("Approve registration");
-    assert.equal(approve.disabled, true);
-    const check = node.querySelector<HTMLInputElement>(
-      ".registration-attestation input",
-    );
-    assert.ok(check);
-    await act(async () => check.click());
-    assert.equal(approve.disabled, false);
-    await act(async () => approve.click());
-    await settle();
-    assert.ok(approval);
-    assert.deepEqual(
-      (approval as Record<string, unknown>).reviewedDocumentIds,
-      docs.map((d) => d.id),
-    );
-    assert.equal((approval as Record<string, unknown>).checked, true);
-    assert.match(
-      String((approval as Record<string, unknown>).note),
-      /registration/,
-    );
-  } finally {
-    await cleanup(root, node);
-  }
-});
+  });

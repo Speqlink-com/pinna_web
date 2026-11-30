@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
+import { ActionFeedback } from "./action-feedback";
 export type InsuranceCatalogue = {
   providers: { id: string; name: string; aliases: string[]; active: boolean }[];
   plans: { id: string; provider_id: string; name: string; active: boolean }[];
@@ -127,6 +128,7 @@ export function InsuranceAdmin() {
     const data = new FormData(form);
     setBusy(true);
     setFailure("");
+    setMessage("");
     try {
       await api(
         path,
@@ -158,6 +160,7 @@ export function InsuranceAdmin() {
   async function toggle(path: string, body: unknown) {
     setBusy(true);
     setFailure("");
+    setMessage("");
     try {
       await api(path, body);
       await reload();
@@ -180,16 +183,17 @@ export function InsuranceAdmin() {
           discovery choices; providers declare which plans they accept.
         </p>
       </header>
-      {(error || failure) && (
-        <p className="notice error" role="alert">
-          {error || failure}
-        </p>
-      )}
-      {message && (
-        <p className="notice" role="status">
-          {message}
-        </p>
-      )}
+      {error && <p role="alert">{error}</p>}
+      <ActionFeedback
+        busy={busy}
+        pending="Updating insurance catalogue…"
+        error={failure}
+        message={message}
+        onDismiss={() => {
+          setFailure("");
+          setMessage("");
+        }}
+      />
       <div className="provider-module-grid">
         <form
           className="panel provider-module-panel"

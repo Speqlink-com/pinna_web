@@ -27,6 +27,7 @@ import {
   BriefcaseBusiness,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { ActionFeedback } from "./action-feedback";
 import { PremiumIcon } from "./premium-icon";
 import type {
   BusinessProfile,
@@ -180,6 +181,8 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     [registrationChecked, setRegistrationChecked] = useState(false),
     [pending, setPending] = useState("");
   const [catalogueSearch, setCatalogueSearch] = useState("");
+  const [busyLabel, setBusyLabel] = useState("Processing request…");
+  const actionInFlight = useRef(false);
   const [cataloguePage, setCataloguePage] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const [operationsDirty, setOperationsDirty] = useState(false);
@@ -292,7 +295,10 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     setCounts(r.counts);
     setNext(r.nextOffset);
   }
-  async function run(work: () => Promise<void>) {
+  async function run(work: () => Promise<void>, label = "Processing request…") {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
+    setBusyLabel(label);
     setBusy(true);
     setError("");
     setMessage("");
@@ -303,6 +309,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
         e instanceof Error ? e.message : "The request could not be completed.",
       );
     } finally {
+      actionInFlight.current = false;
       setBusy(false);
     }
   }
@@ -399,19 +406,38 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     await refresh();
     setMessage("Portfolio access updated.");
   }
-  async function decision(value: string) {
+  async function approveRegistration() {
     if (!detail) return;
-    await api(`portfolios/${detail.portfolio.id}/review/${value}`, {
-      revision: detail.portfolio.revision,
-      note:
-        reviewNote.trim() ||
-        "Business registration details and verification documents reviewed.",
-      checked: registrationChecked,
-      reviewedDocumentIds: detail.documents.map((d) => d.id),
-    });
-    await open(detail.portfolio.id);
-    await refresh();
-    setMessage("Review decision saved and the business owner notified.");
+    const result = await api<{ revision: number }>(
+      `portfolios/${detail.portfolio.id}/review/approve`,
+      {
+        revision: detail.portfolio.revision,
+        note:
+          reviewNote.trim() ||
+          "Business registration details and verification documents reviewed.",
+        checked: registrationChecked,
+        reviewedDocumentIds: detail.documents.map((d) => d.id),
+      },
+    );
+    // The decision is committed. A failed read afterwards must not invite another approval.
+    const approved = {
+      ...detail.portfolio,
+      status: "APPROVED" as const,
+      revision: result.revision,
+    };
+    setDetail({ ...detail, portfolio: approved });
+    setForm(normalize(approved));
+    setMessage(
+      "Registration approved. The listing is published and the owner’s notification is queued.",
+    );
+    try {
+      await open(detail.portfolio.id);
+      await refresh();
+    } catch {
+      setError(
+        "Registration approved successfully. The latest view could not be loaded. Reopen the registration to refresh it; do not submit the decision again.",
+      );
+    }
   }
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return (
@@ -465,18 +491,26 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
           </button>
         )}
       </div>
-      {error && (
-        <div className="notice error" role="alert">
-          <AlertCircle size={18} />
-          <span>{error}</span>
-        </div>
-      )}
-      {message && (
-        <div className="notice" role="status">
-          <CheckCircle2 size={18} />
-          <span>{message}</span>
-        </div>
-      )}
+      <ActionFeedback
+        busy={busy}
+        pending={busyLabel}
+        error={error}
+        message={message}
+        onDismiss={() => {
+          setError("");
+          setMessage("");
+        }}
+        onRetry={
+          !business
+            ? () =>
+                void run(async () => {
+                  if (detail) await open(detail.portfolio.id);
+                  await refresh();
+                  setMessage("Registration view refreshed.");
+                }, "Refreshing registration…")
+            : undefined
+        }
+      />
       {!form && (
         <>
           <div className="client-metrics">
@@ -1772,10 +1806,25 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                             <button
                               className="button primary"
                               disabled={busy || !registrationChecked}
-                              onClick={() => run(() => decision("approve"))}
+                              onClick={() =>
+                                run(
+                                  approveRegistration,
+                                  "Approving registration…",
+                                )
+                              }
                             >
-                              <CheckCircle2 size={16} />
-                              Approve registration
+                              {busy &&
+                              busyLabel === "Approving registration…" ? (
+                                <>
+                                  <LoaderCircle size={16} className="spin" />{" "}
+                                  Approving…
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 size={16} /> Approve
+                                  registration
+                                </>
+                              )}
                             </button>
                           )}
                           {detail.portfolio.status !== "APPROVED" ? (
@@ -1783,7 +1832,10 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                               className="button secondary"
                               disabled={busy || reviewNote.trim().length < 10}
                               onClick={() =>
-                                run(() => action("request-changes"))
+                                run(
+                                  () => action("request-changes"),
+                                  "Returning registration for changes…",
+                                )
                               }
                             >
                               Return for changes
@@ -1792,7 +1844,12 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                             <button
                               className="button secondary"
                               disabled={busy || reviewNote.trim().length < 10}
-                              onClick={() => run(() => action("suspend"))}
+                              onClick={() =>
+                                run(
+                                  () => action("suspend"),
+                                  "Suspending listing…",
+                                )
+                              }
                             >
                               Suspend listing
                             </button>

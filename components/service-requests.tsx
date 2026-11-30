@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { ActionFeedback } from "./action-feedback";
 import type { User } from "@/lib/types";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 type ServiceCase = {
@@ -86,11 +87,12 @@ export function RequestComposer({
       <p>
         The provider will confirm your requirements, availability and charges.
       </p>
-      {error && (
-        <p className="notice error" role="alert">
-          {error}
-        </p>
-      )}
+      <ActionFeedback
+        busy={busy}
+        pending="Sending your request…"
+        error={error}
+        onDismiss={() => setError("")}
+      />
       <label>
         Offering
         <select
@@ -283,33 +285,29 @@ export function ServiceRequests({ user }: { user: User }) {
           one place.
         </p>
       </header>
-      {error && (
-        <div className="notice error" role="alert">
-          {error}
-          <button
-            className="text-link"
-            onClick={() =>
-              void (async () => {
-                try {
-                  if (selected)
-                    setDetail(await api<Detail>("requests/" + selected));
-                  await reload();
-                  setError("");
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : "Retry failed.");
-                }
-              })()
+      <ActionFeedback
+        busy={busy}
+        pending="Updating request…"
+        error={error}
+        message={message}
+        onDismiss={() => {
+          setError("");
+          setMessage("");
+        }}
+        onRetry={() =>
+          void (async () => {
+            try {
+              if (selected)
+                setDetail(await api<Detail>("requests/" + selected));
+              await reload();
+              setError("");
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "Retry failed.");
             }
-          >
-            Reload current version
-          </button>
-        </div>
-      )}
-      {message && (
-        <p className="notice" role="status">
-          {message}
-        </p>
-      )}
+          })()
+        }
+        retryLabel="Reload current version"
+      />
       <div className="requests-layout">
         <section className="panel provider-module-panel">
           <label>

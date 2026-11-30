@@ -68,3 +68,9 @@ The earlier Node auth/schema/mail files below describe the initial prototype and
 - Preview routes are visibly synthetic, read no real users, and have no API privilege. Disabled by default in production.
 - No location is inferred. Device location is foreground opt-in; manual county filtering remains available. No user coordinates are persisted.
 - Exact insurance product IDs, private verification operations, retention periods, support contacts, BT migration, and provider-coordinate verification remain open. They are not silently treated as completed requirements.
+
+### 30 November 2026 — reviewer sessions and action feedback
+
+Routine registration and business sign-in review use the current MFA-verified session instead of requiring a sign-out after 15 minutes. Security-sensitive changes retain freshness verification through an in-workspace code dialog and a single guarded retry after cookie rotation. The dialog traps focus, supports cancellation without leaving the page, shows invalid-code feedback, and offers eligible administrators their existing email MFA option.
+
+Registration, account access/settings, live operations, business team, requests and insurance controls show persistent, viewport-fixed progress, success and error feedback, including when the user has scrolled away from the page heading. Approval buttons show “Approving…” and block duplicate clicks. Network/timeout errors are not automatically retried. Once an approval is committed, the local registration status updates immediately; a failed subsequent read is reported as a saved decision with a refresh problem, rather than a failed approval.

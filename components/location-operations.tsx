@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { api } from "@/lib/api";
+import { ActionFeedback } from "./action-feedback";
 import type { OpeningHours } from "@/lib/client-types";
 const days = [
   "Monday",
@@ -116,7 +117,13 @@ export function LocationOperations({
       onDirtyChange?.(false);
       setReason("");
       setMessage("Availability, opening hours and inventory saved.");
-      await onSaved();
+      try {
+        await onSaved();
+      } catch {
+        setError(
+          "Operating changes were saved. The overview could not be refreshed; reload the view to see the latest summary.",
+        );
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save operations.");
     } finally {
@@ -185,16 +192,16 @@ export function LocationOperations({
           catalogue changes continue through review. Hours use East Africa Time.
         </p>
       </div>
-      {error && (
-        <div className="notice error" role="alert">
-          {error}
-        </div>
-      )}
-      {message && (
-        <div className="notice" role="status">
-          {message}
-        </div>
-      )}
+      <ActionFeedback
+        busy={busy}
+        pending="Updating live operations…"
+        error={error}
+        message={message}
+        onDismiss={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
       {!state ? (
         <p>Loading operating controls…</p>
       ) : (

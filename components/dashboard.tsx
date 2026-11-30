@@ -46,6 +46,7 @@ import { BusinessNotifications } from "./business-notifications";
 import { ClientWorkspace } from "./client-workspace";
 import { IdentityAdmin } from "./identity-admin";
 import { IdentitySecurity } from "./identity-security";
+import { SessionConfirmation } from "./session-confirmation";
 import { Brand } from "./brand";
 import { api } from "@/lib/api";
 import {
@@ -257,6 +258,7 @@ export function Dashboard({
     <div
       className={`workspace pinnaa-workspace workspace-${user.role.toLowerCase()} ${collapsed ? "provider-collapsed" : ""}`}
     >
+      <SessionConfirmation user={user} />
       <a className="skip-link" href="#workspace-main">
         Skip to content
       </a>

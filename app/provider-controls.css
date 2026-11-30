@@ -399,3 +399,106 @@
   margin-top: 3px;
   accent-color: #12677b;
 }
+
+.action-feedback {
+  position: fixed;
+  z-index: 90;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 32px));
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid #cfcfcf;
+  border-radius: 14px;
+  background: #fff;
+  color: #161616;
+  box-shadow: 0 12px 45px #0002;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.action-feedback > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.action-feedback > div {
+  flex: 1;
+  min-width: 0;
+}
+.action-feedback p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  color: #414141;
+}
+.action-feedback .action-feedback-dismiss {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin: -5px -5px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.action-feedback .action-feedback-dismiss:hover {
+  background: #eee;
+}
+.action-feedback-error {
+  border-left: 4px solid #393939;
+}
+.session-confirmation {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 20px;
+  padding: 28px;
+  color: #171717;
+  background: #fff;
+}
+.session-confirmation::backdrop {
+  background: #0008;
+}
+.session-confirmation form {
+  display: grid;
+  gap: 16px;
+}
+.session-confirmation h2,
+.session-confirmation p {
+  margin: 0;
+}
+.session-confirmation p {
+  line-height: 1.6;
+}
+.session-confirmation label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+}
+.session-confirmation input,
+.session-confirmation select {
+  width: 100%;
+  border: 1px solid #aaa;
+  border-radius: 8px;
+  padding: 12px;
+  background: white;
+  color: #171717;
+  font: inherit;
+}
+.session-confirmation .confirmation-error {
+  border-left: 3px solid #333;
+  padding-left: 12px;
+}
+@media (max-width: 600px) {
+  .action-feedback {
+    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .session-confirmation {
+    padding: 22px;
+  }
+}

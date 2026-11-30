@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
+import { ActionFeedback } from "./action-feedback";
 import type { User } from "@/lib/types";
 type Session = {
   id: string;
@@ -68,16 +69,16 @@ export function IdentitySecurity({ user }: { user: User }) {
   }
   return (
     <div className="identity-security-grid">
-      {error && (
-        <div className="notice error" role="alert">
-          {error}
-        </div>
-      )}
-      {message && (
-        <div className="notice" role="status">
-          {message}
-        </div>
-      )}
+      <ActionFeedback
+        busy={busy}
+        pending="Updating account settings…"
+        error={error}
+        message={message}
+        onDismiss={() => {
+          setError("");
+          setMessage("");
+        }}
+      />
       <section className="panel identity-security-panel">
         <h2>Profile</h2>
         <form onSubmit={(e) => form(e, "auth/profile")}>
