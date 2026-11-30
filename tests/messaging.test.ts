@@ -8,6 +8,7 @@ import { availabilityLabel } from "../lib/availability";
 const browser = new Window({
   url: "http://localhost:3000/dashboard/messages?conversation=thread-b",
 });
+let requestedThread = "thread-b";
 const originalFetch = globalThis.fetch,
   originals = new Map<string, PropertyDescriptor | undefined>();
 let createRoot: typeof import("react-dom/client").createRoot;
@@ -63,7 +64,8 @@ before(async () => {
   }
   mock.module("next/navigation.js", {
     namedExports: {
-      useSearchParams: () => new URLSearchParams("conversation=thread-b"),
+      useSearchParams: () =>
+        new URLSearchParams("conversation=" + requestedThread),
     },
   });
   mock.module("next/link.js", {
@@ -494,6 +496,73 @@ test("loss of conversation access clears displayed content and prevents sending"
     await write("Retained unsent draft");
     assert.equal(button("Send").disabled, true);
   } finally {
+    await cleanup(root, node);
+  }
+});
+
+test("a new conversation link replaces a previously selected thread in the same workspace", async () => {
+  const paths: string[] = [];
+  globalThis.fetch = async (input) => {
+    const path = String(input);
+    paths.push(path);
+    if (path === "/api/v1/conversations")
+      return Response.json({ conversations, nextOffset: null });
+    const c = conversations.find((c) => path.includes(c.id))!;
+    return Response.json({
+      conversation: { ...c, can_message: true },
+      messages: [],
+      nextBefore: null,
+    });
+  };
+  const { node, root } = mount();
+  try {
+    await act(async () =>
+      root.render(
+        createElement(Messages, {
+          user,
+          data,
+          preview: false,
+          notify: () => {},
+        }),
+      ),
+    );
+    await settle();
+    await act(async () => button("Synthetic provider 0").click());
+    await settle();
+    requestedThread = "thread-a";
+    await act(async () =>
+      root.render(
+        createElement(Messages, {
+          user,
+          data,
+          preview: false,
+          notify: () => {},
+        }),
+      ),
+    );
+    await settle();
+    requestedThread = "thread-b";
+    await act(async () =>
+      root.render(
+        createElement(Messages, {
+          user,
+          data,
+          preview: false,
+          notify: () => {},
+        }),
+      ),
+    );
+    await settle();
+    assert.match(
+      node.querySelector(".chat-header")?.textContent ?? "",
+      /Synthetic provider 1/,
+    );
+    assert.match(
+      paths.filter((p) => p.includes("thread-")).at(-1) ?? "",
+      /thread-b/,
+    );
+  } finally {
+    requestedThread = "thread-b";
     await cleanup(root, node);
   }
 });

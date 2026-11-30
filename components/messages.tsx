@@ -30,20 +30,31 @@ export function mergeMessages(
       a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
   );
 }
-export function Messages({
-  user,
-  data,
-  preview,
-  notify,
-  onChanged,
-}: {
+type MessagesProps = {
   user: User;
   data: DashboardData;
   preview: boolean;
   notify: (s: string) => void;
   onChanged?: () => Promise<void>;
-}) {
+};
+export function Messages(props: MessagesProps) {
   const requested = useSearchParams().get("conversation");
+  return (
+    <MessagesInbox
+      key={requested ?? "inbox"}
+      {...props}
+      requested={requested}
+    />
+  );
+}
+function MessagesInbox({
+  user,
+  data,
+  preview,
+  notify,
+  onChanged,
+  requested,
+}: MessagesProps & { requested: string | null }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [conversations, setConversations] = useState(data.conversations);
   const [next, setNext] = useState<number | null>(
