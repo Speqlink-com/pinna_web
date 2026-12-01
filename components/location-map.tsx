@@ -11,6 +11,16 @@ export type Point = { lat: number; lng: number };
 const noProviders: Provider[] = [];
 import { reversePlace, placeDetails, type PlaceDetails } from "@/lib/places";
 const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+function hasPosition(provider: Provider) {
+  return (
+    typeof provider.latitude === "number" &&
+    Number.isFinite(provider.latitude) &&
+    Math.abs(provider.latitude) <= 85.051129 &&
+    typeof provider.longitude === "number" &&
+    Number.isFinite(provider.longitude) &&
+    Math.abs(provider.longitude) <= 180
+  );
+}
 type Place = {
   id: string;
   geometry: { coordinates: [number, number] };
@@ -45,6 +55,8 @@ export function LocationMap({
   onSearchArea,
 }: Props) {
   const lookupSequence = useRef(0);
+  const refit = useRef<((force?: boolean) => void) | null>(null);
+  const mappedProviders = providers.filter(hasPosition);
   const lastFittedPoint = useRef<string | null>(null);
   async function pick(point: Point) {
     const sequence = ++lookupSequence.current;
@@ -118,10 +130,16 @@ export function LocationMap({
         "Some map content could not load. Check your connection or use the list and location fields.",
       ),
     );
-    const resize = new ResizeObserver(() => map.resize());
+    const loaded = () => refit.current?.();
+    map.on("load", loaded);
+    const resize = new ResizeObserver(() => {
+      map.resize();
+      refit.current?.();
+    });
     resize.observe(container.current);
     return () => {
       resize.disconnect();
+      map.off("load", loaded);
       map.remove();
       mapRef.current = null;
     };
@@ -132,11 +150,12 @@ export function LocationMap({
     const markers: mapboxgl.Marker[] = [];
     const roots: Root[] = [];
     const bounds = new mapboxgl.LngLatBounds();
-    for (const provider of providers) {
-      if (provider.latitude == null || provider.longitude == null) continue;
+    const positionedProviders = providers.filter(hasPosition);
+    for (const provider of positionedProviders) {
       const element = document.createElement("button");
       element.type = "button";
       element.className = `location-marker ${provider.is_open === false ? "closed" : ""} ${provider.id === selectedProviderId ? "selected" : ""}`;
+      element.dataset.labeled = String(positionedProviders.length <= 8);
       element.setAttribute(
         "aria-label",
         `${provider.name}, ${provider.category}. View details`,
@@ -153,11 +172,10 @@ export function LocationMap({
       const root = createRoot(element);
       roots.push(root);
       root.render(
-        provider.category.includes("Pharmacy") ? (
-          <PremiumIcon name="business" size={28} />
-        ) : (
+        <span className="location-marker-content">
           <Icon size={20} />
-        ),
+          <span className="location-marker-label">{provider.name}</span>
+        </span>,
       );
       element.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -165,7 +183,7 @@ export function LocationMap({
       });
       markers.push(
         new mapboxgl.Marker({ element })
-          .setLngLat([provider.longitude, provider.latitude])
+          .setLngLat([provider.longitude!, provider.latitude!])
           .setPopup(
             new mapboxgl.Popup({ offset: 22 }).setText(
               `${provider.name} · ${provider.address}`,
@@ -173,7 +191,7 @@ export function LocationMap({
           )
           .addTo(map),
       );
-      bounds.extend([provider.longitude, provider.latitude]);
+      bounds.extend([provider.longitude!, provider.latitude!]);
     }
     if (point) {
       const element = document.createElement("div");
@@ -197,20 +215,42 @@ export function LocationMap({
       bounds.extend([point.lng, point.lat]);
     }
     const pointKey = point ? `${point.lat}:${point.lng}` : "none";
-    if (
-      !bounds.isEmpty() &&
-      (!preserveViewport || lastFittedPoint.current !== pointKey)
-    ) {
+    const fit = (force = false) => {
+      const container = map.getContainer();
+      if (
+        !map.loaded() ||
+        container.clientWidth < 80 ||
+        container.clientHeight < 80 ||
+        bounds.isEmpty()
+      )
+        return;
+      if (!force && preserveViewport && lastFittedPoint.current === pointKey)
+        return;
       lastFittedPoint.current = pointKey;
+      const compact = container.closest(".discovery-map-panel");
+      const top = compact ? Math.min(100, container.clientHeight * 0.28) : 55;
       map.fitBounds(bounds, {
-        padding: 65,
+        padding: {
+          top,
+          bottom: Math.min(60, container.clientHeight * 0.2),
+          left: Math.min(80, container.clientWidth * 0.16),
+          right: Math.min(80, container.clientWidth * 0.16),
+        },
         maxZoom: picking ? 15 : 13,
-        duration: 400,
+        duration: force ? 350 : 0,
       });
-    }
+    };
+    refit.current = fit;
+    fit();
+    // Provider results can arrive while tiles or the initial style are loading.
+    const idle = () => fit();
+    if (!map.loaded()) map.once("idle", idle);
     return () => {
+      map.off("idle", idle);
+      if (refit.current === fit) refit.current = null;
       markers.forEach((m) => m.remove());
-      roots.forEach((root) => root.unmount());
+      // Marker roots are separate from the parent React commit being cleaned up.
+      queueMicrotask(() => roots.forEach((root) => root.unmount()));
     };
   }, [
     providers,
@@ -334,7 +374,18 @@ export function LocationMap({
       <div className="map-caption">
         {picking
           ? "Search, click the map or drag the pin to set this business location."
-          : "Select a provider marker for details. The location pin marks your search reference."}
+          : providers.length > mappedProviders.length
+            ? `${providers.length - mappedProviders.length} providers have no saved map location. View their details in the list.`
+            : "Select a provider pin for details."}
+        {!picking && mappedProviders.length > 0 && (
+          <button
+            type="button"
+            className="map-fit-providers"
+            onClick={() => refit.current?.(true)}
+          >
+            Show all providers <span>{mappedProviders.length}</span>
+          </button>
+        )}
         {!picking && onSearchArea && (
           <button
             type="button"

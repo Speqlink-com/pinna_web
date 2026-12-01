@@ -1,11 +1,11 @@
 /* Desktop application surfaces: fixed shell, independent working panels. */
 .pinnaa-workspace {
-  --p-teal: #202020;
-  --p-teal-dark: #090909;
-  --p-teal-soft: #f1f1f1;
+  --p-teal: #047b90;
+  --p-teal-dark: #07505c;
+  --p-teal-soft: #eaf5f6;
   --p-ink: #191919;
   --p-muted: #626262;
-  --p-line: #e2e2e2;
+  --p-line: #e1e8eb;
   --p-coral: #555;
   --card-shadow: none;
   color: #1b1b1b;
@@ -63,14 +63,14 @@
   font-weight: 600;
 }
 .pinnaa-workspace .nav-item.active {
-  color: #171717;
-  background: #ededed;
-  border-color: #ddd;
+  color: #07505c;
+  background: #eaf5f6;
+  border-color: #d4e9ed;
   box-shadow: none;
 }
 .pinnaa-workspace .nav-item:hover {
-  background: #f4f4f4;
-  color: #111;
+  background: #f3f9fa;
+  color: #07505c;
 }
 .pinnaa-workspace .sidebar-note {
   display: none;
@@ -103,14 +103,14 @@
   display: none;
 }
 .pinnaa-workspace .button.primary {
-  background: #202020;
-  border-color: #202020;
+  background: #047b90;
+  border-color: #047b90;
   box-shadow: none;
   color: #fff;
 }
 .pinnaa-workspace .button.primary:hover {
-  background: #000;
-  border-color: #000;
+  background: #066779;
+  border-color: #066779;
   box-shadow: none;
 }
 .pinnaa-workspace .button.secondary {
@@ -184,12 +184,12 @@
   border-color: #b7b7b7;
 }
 .desk-button.filled {
-  background: #1c1c1c;
-  border-color: #1c1c1c;
+  background: #047b90;
+  border-color: #047b90;
   color: #fff;
 }
 .desk-button.filled:hover {
-  background: #000;
+  background: #066779;
 }
 .desk-button:disabled {
   opacity: 0.5;
@@ -197,7 +197,7 @@
 }
 .desk-button:focus-visible,
 .discovery-console button:focus-visible {
-  outline: 2px solid #222;
+  outline: 2px solid #047b90;
   outline-offset: 3px;
 }
 .discovery-console {
@@ -312,9 +312,9 @@
   white-space: nowrap;
 }
 .discovery-categories > button[aria-pressed="true"] {
-  background: #222;
-  border-color: #222;
-  color: #fff;
+  background: #eaf5f6;
+  border-color: #bcdde4;
+  color: #07505c;
 }
 .discovery-categories > button:not([aria-pressed="true"]):hover {
   background: #f3f3f3;
@@ -600,7 +600,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #555;
+  background: #047b90;
 }
 .discovery-map-panel .location-map {
   position: relative;
@@ -680,13 +680,13 @@
 }
 .discovery-map-panel .location-marker {
   background: #fff;
-  color: #222;
-  border-color: #555;
+  color: #047b90;
+  border-color: #047b90;
 }
 .discovery-map-panel .location-marker.selected {
   color: #fff;
-  background: #222;
-  border-color: #222;
+  background: #047b90;
+  border-color: #047b90;
 }
 .discovery-fleet-link {
   display: flex;
@@ -1586,4 +1586,121 @@
   border-radius: 7px;
   padding: 12px;
   font-size: 13px;
+}
+/* Brand accents follow the public sign-in screen without tinting every surface. */
+.pinnaa-workspace .workspace-type-icon,
+.pinnaa-workspace .discovery-provider-symbol {
+  background: #edf6f8;
+  color: #047b90;
+}
+.pinnaa-workspace .workspace-type {
+  background: #fbfdfd;
+  border-color: #e0ebee;
+}
+.discovery-provider.is-selected,
+.discovery-provider:hover {
+  border-color: #90bec8;
+}
+.discovery-searchbar > label:focus-within {
+  border-color: #047b90;
+  box-shadow: 0 0 0 1px #047b90;
+}
+.discovery-categories > button:not([aria-pressed="true"]):hover {
+  background: #f3f9fa;
+  color: #07505c;
+  border-color: #c4dfe5;
+}
+.discovery-view-controls button[aria-pressed="true"] {
+  color: #07505c;
+}
+.discovery-fleet-link {
+  color: #07505c;
+}
+.discovery-fleet-link:hover {
+  background: #f3f9fa;
+}
+.discovery-detail-actions .desk-button:not(.filled):hover,
+.desk-button:not(.filled):hover {
+  border-color: #a8cbd3;
+  color: #07505c;
+}
+.discovery-map-panel .location-map {
+  display: flex;
+  flex-direction: column;
+}
+.discovery-map-panel .map-canvas {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.discovery-map-panel .map-caption {
+  position: static;
+  flex-shrink: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #e0e8ea;
+  border-radius: 0;
+  box-shadow: none;
+  background: #fff;
+  padding: 10px 14px;
+  font-size: 11px;
+}
+.map-fit-providers {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #eaf5f6;
+  border: 1px solid #c4dfe5;
+  color: #07505c;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-fit-providers:hover {
+  border-color: #047b90;
+}
+.map-fit-providers span {
+  border-radius: 20px;
+  padding: 2px 6px;
+  background: #fff;
+  font-size: 10px;
+}
+.location-marker-content {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.location-marker-label {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 5px;
+  padding: 5px 8px;
+  background: #fff;
+  border: 1px solid #b7d3da;
+  color: #24444a;
+  font: 600 11px var(--font-sans);
+  box-shadow: 0 2px 6px #0001;
+}
+.location-marker[data-labeled="true"] .location-marker-label,
+.location-marker:hover .location-marker-label,
+.location-marker:focus-visible .location-marker-label,
+.location-marker.selected .location-marker-label {
+  display: block;
+}
+.location-marker:focus-visible {
+  outline: 3px solid #047b90;
+  outline-offset: 3px;
 }
