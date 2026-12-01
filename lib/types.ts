@@ -105,6 +105,10 @@ export type Message = {
   client_message_id?: string | null;
 };
 export type DashboardData = {
+  serviceAccess?: {
+    ambulanceRegistration: boolean;
+    ambulanceOperations: boolean;
+  };
   portfolios: Portfolio[];
   conversations: Conversation[];
   admins: {

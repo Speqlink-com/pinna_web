@@ -1,18 +1,11 @@
 "use client";
+import { Discovery } from "./discovery-workspace";
+import { AmbulanceRoute } from "./business-service-gate";
 import { ProviderTeam } from "./provider-team";
 import { WorkspaceActivity } from "./workspace-activity";
-import { ServiceRequests, RequestComposer } from "./service-requests";
-import { InsuranceAdmin, useInsuranceCatalogue } from "./insurance-controls";
+import { ServiceRequests } from "./service-requests";
+import { InsuranceAdmin } from "./insurance-controls";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import {
-  ServiceLauncher,
-  ServiceComparison,
-  SearchAssistant,
-  ShareService,
-} from "./discovery-tools";
-import { reversePlace } from "@/lib/places";
-import { LocationMap, type Point } from "./location-map";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
@@ -22,14 +15,11 @@ import {
   Bookmark,
   MessagesSquare,
   Building2,
-  MapPin,
-  Navigation,
   SlidersHorizontal,
   Plus,
   HeartPulse,
   Pill,
   ShieldCheck,
-  Check,
   Clock,
   Users,
   FileCheck2,
@@ -56,19 +46,15 @@ import { SessionConfirmation } from "./session-confirmation";
 import { Brand } from "./brand";
 import { PersonalWorkspace } from "./personal-workspace";
 import { InventoryWorkspace } from "./inventory-workspace";
-import { AmbulanceWorkspace } from "./ambulance-workspace";
 import { api } from "@/lib/api";
 import { Messages } from "./messages";
-import { ActionFeedback } from "./action-feedback";
-import { availabilityLabel } from "@/lib/availability";
 import {
   portfolioTypes,
   type User,
   type Portfolio,
-  type Provider,
   type DashboardData,
 } from "@/lib/types";
-import { previewData, previewProviders } from "@/lib/preview";
+import { previewData } from "@/lib/preview";
 const categoryIcon = (category: string): LucideIcon =>
   category.includes("chemist")
     ? Pill
@@ -182,20 +168,28 @@ export function Dashboard({
     };
   }, [preview]);
   useEffect(() => {
-    if (preview || section !== "messages") return;
-    const timer = setInterval(() => {
-      if (document.visibilityState === "hidden") return;
-      api<DashboardData>("dashboard")
-        .then(setData)
-        .catch(() => {});
-    }, 10000);
+    if (preview || (!isBusiness && section !== "messages")) return;
+    const timer = setInterval(
+      () => {
+        if (document.visibilityState === "hidden") return;
+        api<DashboardData>("dashboard")
+          .then(setData)
+          .catch(() => {});
+      },
+      section === "messages" ? 10000 : 30000,
+    );
     return () => clearInterval(timer);
-  }, [preview, section]);
+  }, [preview, section, isBusiness]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 6500);
     return () => clearTimeout(timer);
   }, [toast]);
+  const discoveryScreen =
+    (!isAdmin &&
+      !isBusiness &&
+      ["overview", "discover", "saved"].includes(section)) ||
+    (isBusiness && section === "discover");
   const navigation = isAdmin
     ? [
         { key: "overview", label: "Overview", icon: LayoutGrid },
@@ -211,31 +205,32 @@ export function Dashboard({
       ? [
           { key: "overview", label: "Overview", icon: LayoutGrid },
           { key: "portfolios", label: "My businesses", icon: Building2 },
-          { key: "discover", label: "B2B marketplace", icon: Search },
-          { key: "inventory", label: "Inventory", icon: Building2 },
-          { key: "ambulances", label: "Ambulance operations", icon: Truck },
-          { key: "records", label: "Records & documents", icon: FileCheck2 },
-          { key: "reminders", label: "Reminders", icon: Clock },
-          { key: "bookmarks", label: "Saved services", icon: Bookmark },
           {
             key: "locations",
             label: "Operating desk",
             icon: SlidersHorizontal,
           },
-          { key: "staff", label: "Business team", icon: Users },
           {
             key: "requests",
             label: "Requests & appointments",
             icon: FileCheck2,
           },
-          { key: "updates", label: "Updates", icon: Clock },
           { key: "messages", label: "Messages", icon: MessagesSquare },
+          { key: "inventory", label: "Inventory", icon: Building2 },
+          ...(data.serviceAccess?.ambulanceOperations
+            ? [{ key: "ambulances", label: "Ambulance desk", icon: Truck }]
+            : []),
+          { key: "staff", label: "Business team", icon: Users },
+          { key: "discover", label: "B2B marketplace", icon: Search },
+          { key: "updates", label: "Updates", icon: Clock },
+          { key: "records", label: "Records & documents", icon: FileCheck2 },
+          { key: "reminders", label: "Reminders", icon: Clock },
+          { key: "bookmarks", label: "Saved services", icon: Bookmark },
         ]
       : [
           { key: "overview", label: "Discover", icon: Search },
           { key: "saved", label: "Saved providers", icon: Bookmark },
           { key: "bookmarks", label: "Saved services", icon: Bookmark },
-          { key: "ambulances", label: "Nearby ambulances", icon: Truck },
           { key: "records", label: "Records & documents", icon: FileCheck2 },
           { key: "reminders", label: "Reminders", icon: Clock },
           {
@@ -284,7 +279,7 @@ export function Dashboard({
   }
   return (
     <div
-      className={`workspace pinnaa-workspace workspace-${user.role.toLowerCase()} ${collapsed ? "provider-collapsed" : ""}`}
+      className={`workspace pinnaa-workspace workspace-${user.role.toLowerCase()} ${discoveryScreen ? "workspace-discovery" : ""} ${isBusiness && section === "overview" ? "workspace-business-overview" : ""} ${collapsed ? "provider-collapsed" : ""}`}
     >
       <SessionConfirmation user={user} />
       <a className="skip-link" href="#workspace-main">
@@ -571,7 +566,7 @@ export function Dashboard({
           ) : (
             <>
               {!preview && section === "ambulances" ? (
-                <AmbulanceWorkspace user={user} />
+                <AmbulanceRoute user={user} access={data.serviceAccess} />
               ) : !preview && section === "inventory" && isBusiness ? (
                 <InventoryWorkspace />
               ) : !preview &&
@@ -954,7 +949,7 @@ export function Dashboard({
               )}
             </>
           )}
-          <footer className="workspace-footer">
+          <footer className="workspace-footer" hidden={discoveryScreen}>
             <span>Pinnaa</span>
             <div>
               <Link href="/privacy">Privacy</Link>
@@ -1051,901 +1046,7 @@ export function Dashboard({
     </div>
   );
 }
-function Discovery({
-  savedOnly,
-  preview,
-  notify,
-  onConnect,
-  businessBuyer = false,
-}: {
-  savedOnly: boolean;
-  businessBuyer?: boolean;
-  preview: boolean;
-  notify: (s: string) => void;
-  onConnect: (id: string) => void;
-}) {
-  const requestedProvider = useSearchParams().get("provider");
-  const [estate, setEstate] = useState("");
-  const [comparison, setComparison] = useState(false);
-  const [query, setQuery] = useState(""),
-    [category, setCategory] = useState(""),
-    [insurance, setInsurance] = useState(""),
-    [plan, setPlan] = useState(""),
-    [county, setCounty] = useState(""),
-    [maxPrice, setMaxPrice] = useState(""),
-    [radius, setRadius] = useState(""),
-    [sort, setSort] = useState("nearest"),
-    [openNow, setOpenNow] = useState(false),
-    [providers, setProviders] = useState<Provider[]>(
-      preview ? previewProviders : [],
-    ),
-    [saved, setSaved] = useState<string[]>([]),
-    [loading, setLoading] = useState(!preview),
-    [error, setError] = useState(""),
-    [filters, setFilters] = useState(false),
-    [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null),
-    [locating, setLocating] = useState(false),
-    [details, setDetails] = useState<Provider | null>(null),
-    [pending, setPending] = useState("");
-  const [pendingLabel, setPendingLabel] = useState("Updating provider…");
-  const providerAction = useRef(false);
-  const { catalogue: insuranceCatalogue, error: insuranceError } =
-    useInsuranceCatalogue();
-  useEffect(() => {
-    if (!requestedProvider || preview) return;
-    let alive = true;
-    api<{ provider: Provider }>(`directory/${requestedProvider}`)
-      .then((r) => {
-        if (alive) setDetails(r.provider);
-      })
-      .catch((e) => {
-        if (alive) setError(e.message);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [requestedProvider, preview]);
-  const searchSequence = useRef(0);
-  useEffect(() => {
-    let active = true;
-    const requestId = ++searchSequence.current;
-    if (!preview) {
-      api<{ providers: Provider[] }>(savedOnly ? "saved" : "providers")
-        .then((result) => {
-          if (active && requestId === searchSequence.current) {
-            setProviders(result.providers);
-            if (savedOnly) setSaved(result.providers.map((p) => p.id));
-          }
-        })
-        .catch((err) => {
-          if (active && requestId === searchSequence.current)
-            setError(err.message);
-        })
-        .finally(() => {
-          if (active && requestId === searchSequence.current) setLoading(false);
-        });
-      if (!savedOnly)
-        api<{ providers: Provider[] }>("saved")
-          .then((r) => {
-            if (active) setSaved(r.providers.map((p) => p.id));
-          })
-          .catch(() => {});
-    }
-    return () => {
-      active = false;
-    };
-  }, [preview, savedOnly]);
-  const visible = preview
-    ? providers.filter(
-        (p) =>
-          (!savedOnly || saved.includes(p.id)) &&
-          (!category || p.category === category) &&
-          (!insurance || p.insurance.includes(insurance)) &&
-          (!county || p.county.toLowerCase().includes(county.toLowerCase())) &&
-          (!query ||
-            p.name.toLowerCase().includes(query.toLowerCase()) ||
-            p.services.some((s) =>
-              s.name.toLowerCase().includes(query.toLowerCase()),
-            )) &&
-          (!maxPrice ||
-            p.services.some(
-              (s) => s.price !== null && s.price <= Number(maxPrice),
-            )) &&
-          (!radius || (p.distance !== null && p.distance <= Number(radius))),
-      )
-    : providers;
-  const results = [...visible].sort((a, b) =>
-    sort === "price"
-      ? minPrice(a) - minPrice(b)
-      : sort === "name"
-        ? a.name.localeCompare(b.name)
-        : (a.distance ?? Infinity) - (b.distance ?? Infinity),
-  );
-  function minPrice(p: Provider) {
-    return Math.min(...p.services.map((s) => s.price ?? Infinity));
-  }
-  async function search(
-    e?: FormEvent,
-    categoryOverride?: string,
-    sortOverride?: string,
-    locationOverride?: Point,
-  ) {
-    e?.preventDefault();
-    setError("");
-    const origin = locationOverride ?? coords;
-    if (radius && !origin) {
-      setError(
-        "Share your location to use a distance filter, or clear the distance filter.",
-      );
-      return;
-    }
-    if (preview) {
-      if (radius && !coords) setError("Share your location first.");
-      return;
-    }
-    const requestId = ++searchSequence.current;
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({
-        q: query,
-        category: categoryOverride ?? category,
-        insurance,
-        plan,
-        county,
-        area: estate,
-        ...(maxPrice ? { maxPrice } : {}),
-        ...(radius ? { radius } : {}),
-        openNow: String(openNow),
-        sort: sortOverride ?? sort,
-        ...(origin ? { lat: String(origin.lat), lng: String(origin.lng) } : {}),
-      });
-      const result = await api<{ providers: Provider[] }>(
-        `${savedOnly ? "saved" : "providers"}?${params}`,
-      );
-      if (requestId === searchSequence.current) setProviders(result.providers);
-    } catch (err) {
-      if (requestId === searchSequence.current)
-        setError(err instanceof Error ? err.message : "Search failed.");
-    } finally {
-      if (requestId === searchSequence.current) setLoading(false);
-    }
-  }
-  function locate() {
-    setError("");
-    if (!navigator.geolocation) {
-      setError(
-        "Location is unavailable in this browser. Search by county instead.",
-      );
-      return;
-    }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const point = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        };
-        setCoords(point);
-        void reversePlace(point)
-          .then((place) => {
-            if (place) {
-              setCounty(place.county);
-              setEstate(place.estate);
-            }
-          })
-          .catch(() => {});
-        void search(undefined, undefined, undefined, point);
-        setLocating(false);
-        notify("Nearest providers refreshed for your location.");
-      },
-      () => {
-        setLocating(false);
-        setError("Location was not shared. You can search by county instead.");
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
-    );
-  }
-  async function toggleSaved(p: Provider) {
-    if (preview) {
-      setSaved((s) =>
-        s.includes(p.id) ? s.filter((id) => id !== p.id) : [...s, p.id],
-      );
-      return;
-    }
-    if (providerAction.current) return;
-    providerAction.current = true;
-    setPendingLabel("Updating saved providers…");
-    setPending(p.id);
-    try {
-      await api("saved", { portfolioId: p.id, save: !saved.includes(p.id) });
-      setSaved((s) =>
-        s.includes(p.id) ? s.filter((id) => id !== p.id) : [...s, p.id],
-      );
-      if (savedOnly)
-        setProviders((ps) => ps.filter((item) => item.id !== p.id));
-      notify(
-        saved.includes(p.id)
-          ? "Provider removed from saved."
-          : "Provider saved.",
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save provider.");
-    } finally {
-      providerAction.current = false;
-      setPending("");
-    }
-  }
-  async function connect(p: Provider) {
-    if (preview) {
-      notify("Preview connection only. Sign in to contact a real provider.");
-      return;
-    }
-    if (providerAction.current) return;
-    providerAction.current = true;
-    setError("");
-    setPendingLabel("Opening conversation…");
-    setPending(p.id);
-    try {
-      const result = await api<{ id: string }>("conversations", {
-        portfolioId: p.id,
-      });
-      onConnect(result.id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not connect.");
-    } finally {
-      providerAction.current = false;
-      setPending("");
-    }
-  }
-  return (
-    <>
-      <ServiceLauncher
-        value={category}
-        onSelect={(value) => {
-          setCategory(value);
-          void search(undefined, value);
-        }}
-      />
-      {!preview && !businessBuyer && (
-        <SearchAssistant
-          point={coords}
-          onResults={(providers, filters, location) => {
-            searchSequence.current++;
-            setProviders(providers);
-            setQuery(String(filters.q ?? ""));
-            setInsurance(String(filters.insurance ?? ""));
-            setMaxPrice(
-              filters.maxPrice == null ? "" : String(filters.maxPrice),
-            );
-            setRadius(filters.radius == null ? "" : String(filters.radius));
-            setSort(String(filters.sort ?? "nearest"));
-            setCounty("");
-            setLoading(false);
-            if (typeof filters.category === "string")
-              setCategory(filters.category);
-            if (typeof filters.area === "string") setEstate(filters.area);
-            setCoords(location);
-          }}
-        />
-      )}
-      {category === "Ambulance service" && !preview && (
-        <Link href="/dashboard/ambulances" className="button primary">
-          See live nearby ambulances
-        </Link>
-      )}
-      <div className="client-inline-actions">
-        <button
-          className="button secondary"
-          aria-pressed={!comparison}
-          onClick={() => setComparison(false)}
-        >
-          Provider cards
-        </button>
-        <button
-          className="button secondary"
-          aria-pressed={comparison}
-          onClick={() => setComparison(true)}
-        >
-          Compare services & prices
-        </button>
-      </div>
-      {comparison && (
-        <ServiceComparison
-          key={`${query}:${maxPrice}:${results.map((p) => p.id).join(",")}`}
-          providers={results}
-          query={query}
-          maxPrice={maxPrice}
-        />
-      )}
 
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">YOUR CARE. YOUR CHOICE.</div>
-          <h1>
-            {savedOnly ? (
-              "Your kind of care, saved."
-            ) : (
-              <>
-                Find the right care<span className="heading-dot">.</span>
-              </>
-            )}
-          </h1>
-          <p>
-            {savedOnly
-              ? "The providers you want to keep close."
-              : "Compare providers, insurance, and prices. Connect with confidence."}
-          </p>
-        </div>
-        <button
-          className="button secondary location-button"
-          disabled={locating}
-          onClick={locate}
-        >
-          {locating ? (
-            <LoaderCircle size={16} className="spin" />
-          ) : (
-            <PremiumIcon name="location" size={22} />
-          )}{" "}
-          {coords ? "Location shared" : "Use my location"}
-        </button>
-      </div>
-      {!savedOnly ? (
-        <div className="discover-hero">
-          <div>
-            <span className="eyebrow">LESS SEARCHING. MORE CERTAINTY.</span>
-            <h2>
-              Care that fits your life.
-              <br />
-              And your insurance.
-            </h2>
-            <p>
-              A nearby provider is a better match
-              <br />
-              when they accept your plan.
-            </p>
-            <span className="hero-small">
-              <ShieldCheck size={14} /> Make informed connections
-            </span>
-          </div>
-          <div className="discover-hero-art" aria-hidden="true">
-            <div className="discovery-ring" />
-            <div className="discovery-ring second" />
-            <div className="discovery-center">
-              <MapPin size={32} />
-            </div>
-            <div className="hero-provider-chip">
-              <span>
-                <HeartPulse size={20} />
-              </span>
-              <div>
-                <strong>The right provider</strong>
-                <small>Your insurance · Your budget</small>
-              </div>
-              <Check size={16} />
-            </div>
-            <div className="hero-pin hero-pin-one">
-              <Pill size={21} />
-            </div>
-            <div className="hero-pin hero-pin-two">
-              <Plus size={24} />
-            </div>
-          </div>
-        </div>
-      ) : null}
-      {!savedOnly ? (
-        <form className="search-panel" onSubmit={search}>
-          <label className="discovery-area">
-            Estate / neighbourhood
-            <input
-              value={estate}
-              maxLength={100}
-              onChange={(e) => setEstate(e.target.value)}
-              placeholder="e.g. Umoja 1"
-            />
-          </label>
-
-          <div className="search-main">
-            <div className="search-query">
-              <PremiumIcon name="search" size={21} />
-              <label htmlFor="search" className="sr-only">
-                Search provider, service or medicine
-              </label>
-              <input
-                id="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search a provider, service, or medicine…"
-              />
-            </div>
-            <button
-              type="button"
-              className={`filter-toggle ${filters ? "selected" : ""}`}
-              aria-expanded={filters}
-              onClick={() => setFilters(!filters)}
-            >
-              <SlidersHorizontal size={17} /> Filters
-              {[insurance, plan, county, maxPrice, radius].filter(Boolean)
-                .length ? (
-                <span>
-                  {
-                    [insurance, plan, county, maxPrice, radius].filter(Boolean)
-                      .length
-                  }
-                </span>
-              ) : null}
-            </button>
-            <button className="button primary" type="submit" disabled={loading}>
-              Search <ArrowUpRight size={16} />
-            </button>
-          </div>
-          <div className="category-tabs" aria-label="Provider categories">
-            {[
-              { name: "All services", value: "", icon: LayoutGrid },
-              {
-                name: "Health facilities",
-                value: "Hospital / clinic",
-                icon: HeartPulse,
-              },
-              { name: "Pharmacies", value: "Pharmacy / chemist", icon: Pill },
-              { name: "Agrovets", value: "Agrovet", icon: Leaf },
-              { name: "Ambulances", value: "Ambulance service", icon: Truck },
-              { name: "Labs", value: "Laboratory", icon: FlaskConical },
-            ].map((item) => (
-              <button
-                type="button"
-                className={category === item.value ? "active" : ""}
-                key={item.name}
-                onClick={() => {
-                  setCategory(item.value);
-                  void search(undefined, item.value);
-                }}
-              >
-                <item.icon size={16} />
-                {item.name}
-              </button>
-            ))}
-          </div>
-          {filters ? (
-            <div className="filter-grid">
-              <label>
-                Insurance provider
-                <select
-                  value={insurance}
-                  onChange={(e) => {
-                    setInsurance(e.target.value);
-                    setPlan("");
-                  }}
-                >
-                  <option value="">Any insurance / self-pay</option>
-                  {insuranceCatalogue.providers
-                    .filter((p) => p.active)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label>
-                Exact plan
-                <select value={plan} onChange={(e) => setPlan(e.target.value)}>
-                  <option value="">Any plan — confirm coverage</option>
-                  {insuranceCatalogue.plans
-                    .filter(
-                      (p) =>
-                        p.active && (!insurance || p.provider_id === insurance),
-                    )
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {
-                          insuranceCatalogue.providers.find(
-                            (i) => i.id === p.provider_id,
-                          )?.name
-                        }{" "}
-                        · {p.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              {insuranceError && (
-                <p role="alert">
-                  Insurance catalogue unavailable. Reload to retry.
-                </p>
-              )}
-              <label>
-                County / area
-                <input
-                  value={county}
-                  onChange={(e) => setCounty(e.target.value)}
-                  placeholder="e.g. Nairobi"
-                  maxLength={80}
-                />
-              </label>
-              <label>
-                Maximum price (KES)
-                <input
-                  value={maxPrice}
-                  onChange={(e) => setMaxPrice(e.target.value)}
-                  type="number"
-                  min="0"
-                  placeholder="Any price"
-                />
-              </label>
-              <label>
-                Distance
-                <select
-                  value={radius}
-                  onChange={(e) => setRadius(e.target.value)}
-                >
-                  <option value="">Any distance</option>
-                  {[0.5, 1, 2, 5, 10, 25, 50].map((v) => (
-                    <option value={v} key={v}>
-                      Within {v < 1 ? `${v * 1000} m` : `${v} km`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="operation-toggle">
-                <input
-                  type="checkbox"
-                  checked={openNow}
-                  onChange={(e) => setOpenNow(e.target.checked)}
-                />{" "}
-                Recently confirmed availability
-              </label>
-              <p>
-                Location is optional. Distance is a straight-line estimate.
-                Confirm your exact insurance plan and final price with the
-                provider.
-              </p>
-              <button
-                type="button"
-                className="text-link"
-                onClick={() => {
-                  setOpenNow(false);
-                  setInsurance("");
-                  setPlan("");
-                  setCounty("");
-                  setMaxPrice("");
-                  setRadius("");
-                  setCoords(null);
-                  setCategory("");
-                  setQuery("");
-                }}
-              >
-                Reset filters
-              </button>
-            </div>
-          ) : null}
-        </form>
-      ) : null}
-      <ActionFeedback
-        busy={Boolean(pending)}
-        pending={pendingLabel}
-        error={error}
-        onDismiss={() => setError("")}
-      />
-      <div className="results-heading">
-        <div>
-          <h2>{savedOnly ? "Your shortlist" : "Explore your options"}</h2>
-          <span>
-            {results.length} {results.length === 1 ? "provider" : "providers"}
-            {preview ? " · Sample directory" : ""}
-            {coords
-              ? " · Location shared"
-              : " · Add location to compare distance"}
-          </span>
-        </div>
-        <label className="sort-control">
-          Sort by{" "}
-          <select
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-              void search(undefined, undefined, e.target.value);
-            }}
-          >
-            <option value="nearest">Nearest first</option>
-            <option value="price">Lowest listed price</option>
-            <option value="name">Name A–Z</option>
-          </select>
-        </label>
-      </div>
-      <LocationMap
-        providers={results}
-        point={coords}
-        onProvider={setDetails}
-        onSearchArea={(point) => {
-          setCoords(point);
-          void reversePlace(point)
-            .then((place) => {
-              if (place) {
-                setCounty(place.county);
-                setEstate(place.estate);
-              }
-            })
-            .catch(() => {});
-          void search(undefined, undefined, undefined, point);
-        }}
-      />
-      {comparison ? null : loading ? (
-        <div className="workspace-loading">
-          <LoaderCircle className="spin" /> Finding providers…
-        </div>
-      ) : results.length ? (
-        <div className="provider-grid">
-          {results.map((p) => {
-            const Icon = categoryIcon(p.category);
-            const price = minPrice(p);
-            return (
-              <article className="provider-card" key={p.id}>
-                <div className="provider-card-top">
-                  <span
-                    className={`provider-category-icon category-${p.category.split(" ")[0].toLowerCase()}`}
-                  >
-                    {/Pharmacy|Hospital|clinic/.test(p.category) ? (
-                      <PremiumIcon name="business" size={34} />
-                    ) : (
-                      <Icon size={26} />
-                    )}
-                  </span>
-                  <button
-                    className={`icon-button save-provider ${saved.includes(p.id) ? "is-saved" : ""}`}
-                    aria-label={`${saved.includes(p.id) ? "Unsave" : "Save"} ${p.name}`}
-                    aria-pressed={saved.includes(p.id)}
-                    disabled={pending === p.id}
-                    onClick={() => toggleSaved(p)}
-                  >
-                    <Bookmark
-                      size={19}
-                      fill={saved.includes(p.id) ? "currentColor" : "none"}
-                    />
-                  </button>
-                </div>
-                <span className="provider-category">{p.category}</span>
-                <h3>
-                  <button onClick={() => setDetails(p)}>{p.name}</button>
-                </h3>
-                <div className="provider-address">
-                  <PremiumIcon name="location" size={18} />
-                  {p.county}
-                  <span>·</span>
-                  {p.distance === null
-                    ? "Distance unavailable"
-                    : `${p.distance.toFixed(1)} km away`}
-                </div>
-                <span
-                  className={`availability-label ${availabilityLabel(p).confirmed ? "" : "closed"}`}
-                >
-                  {availabilityLabel(p).label}
-                </span>
-                <p className="small-muted">{availabilityLabel(p).detail}</p>
-                <div className="insurance-tags">
-                  {p.insurance.length ? (
-                    p.insurance
-                      .slice(0, 3)
-                      .map((plan) => <span key={plan}>{plan}</span>)
-                  ) : (
-                    <span>Ask about payment options</span>
-                  )}
-                </div>
-                <div className="provider-card-footer">
-                  <div>
-                    <span>Listed starting price</span>
-                    <strong>
-                      {Number.isFinite(price) ? (
-                        <>
-                          KES {price.toLocaleString()}
-                          <small> / service</small>
-                        </>
-                      ) : (
-                        "Request a quote"
-                      )}
-                    </strong>
-                  </div>
-                  <button
-                    className="connect-button"
-                    disabled={pending === p.id}
-                    onClick={() => connect(p)}
-                    aria-label={`Connect with ${p.name}`}
-                  >
-                    {pending === p.id ? (
-                      <LoaderCircle size={18} className="spin" />
-                    ) : (
-                      <MessagesSquare size={18} />
-                    )}
-                    <span>Message provider</span>
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <section className="panel">
-          <Empty
-            icon={savedOnly ? Bookmark : Search}
-            title={
-              savedOnly
-                ? "Keep your best matches close."
-                : "No matches just yet."
-            }
-            description={
-              savedOnly
-                ? "Save a provider while exploring to build your own shortlist."
-                : "Try another area, insurance plan, or service. New verified providers will appear here."
-            }
-          />
-        </section>
-      )}
-      <div className="discovery-footnote">
-        <ShieldCheck size={16} />
-        <p>
-          Insurance acceptance and listed prices are provider information.
-          Confirm your specific plan, coverage, service, and final price before
-          travelling.
-        </p>
-      </div>
-      {details ? (
-        <Modal title="Provider details" onClose={() => setDetails(null)}>
-          <div className="portfolio-detail">
-            <span className="provider-category">{details.category}</span>
-            <h3>{details.name}</h3>
-            <p>
-              <PremiumIcon name="location" size={20} /> {details.address}
-            </p>
-            {details.description && (
-              <p className="provider-description">{details.description}</p>
-            )}
-            {details.verification_expires_on && (
-              <p className="small-muted">
-                <ShieldCheck size={15} /> Portfolio verification through{" "}
-                {new Date(details.verification_expires_on).toLocaleDateString(
-                  "en-KE",
-                )}
-              </p>
-            )}
-            {details.latitude != null && details.longitude != null && (
-              <a
-                className="button secondary"
-                href={`https://www.google.com/maps/dir/?api=1&destination=${details.latitude},${details.longitude}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Directions to this location <Navigation size={16} />
-              </a>
-            )}
-            <a className="button secondary" href={`tel:${details.phone}`}>
-              Call provider
-            </a>
-            {pending === details.id && <p role="status">{pendingLabel}</p>}
-            {error && <p role="alert">{error}</p>}
-            <ShareService portfolioId={details.id} />
-            <h4>Insurance plans</h4>
-            <div className="insurance-tags">
-              {details.insurance.map((p) => (
-                <span key={p}>{p}</span>
-              ))}
-            </div>
-            <p className="notice">
-              {availabilityLabel(details).label}.{" "}
-              {availabilityLabel(details).detail}
-            </p>
-            <h4>Services & listed prices</h4>
-            {details.services.map((s) => (
-              <div className="service-line" key={s.name}>
-                <span>
-                  {s.name}
-                  {s.available !== undefined && (
-                    <small className="availability-label">
-                      {s.inStock === false
-                        ? "Out of stock"
-                        : s.available
-                          ? "Available now"
-                          : details.availability_fresh === false
-                            ? "Confirm availability"
-                            : "Currently unavailable"}
-                    </small>
-                  )}
-                </span>
-                <strong>
-                  {s.price === null
-                    ? "Request a quote"
-                    : `${s.priceType === "from" ? "From " : ""}KES ${s.price.toLocaleString()}`}
-                </strong>
-                <ShareService portfolioId={details.id} offeringId={s.id} />
-                {!preview && s.id && (
-                  <button
-                    type="button"
-                    className="text-link"
-                    disabled={pending === details.id}
-                    aria-label={`Bookmark ${s.name}`}
-                    onClick={async () => {
-                      if (providerAction.current) return;
-                      providerAction.current = true;
-                      setPending(details.id);
-                      setPendingLabel("Bookmarking service…");
-                      try {
-                        await api("bookmarks", {
-                          portfolioId: details.id,
-                          offeringId: s.id,
-                          save: true,
-                        });
-                        notify(
-                          "Service bookmarked. Find it in Bookmarked services.",
-                        );
-                      } catch (e) {
-                        setError(
-                          e instanceof Error
-                            ? e.message
-                            : "Could not bookmark service.",
-                        );
-                      } finally {
-                        setPending("");
-                        providerAction.current = false;
-                      }
-                    }}
-                  >
-                    <Bookmark size={15} /> Bookmark
-                  </button>
-                )}
-              </div>
-            ))}
-            {!preview && (
-              <RequestComposer
-                key={details.id}
-                portfolioId={details.id}
-                offerings={details.services}
-              />
-            )}
-            {details.opening_hours && details.opening_hours.length > 0 && (
-              <>
-                <h4>Opening hours · East Africa Time</h4>
-                <dl className="provider-opening-hours">
-                  {details.opening_hours.map((hours) => (
-                    <div key={hours.day}>
-                      <dt>
-                        {
-                          [
-                            "Monday",
-                            "Tuesday",
-                            "Wednesday",
-                            "Thursday",
-                            "Friday",
-                            "Saturday",
-                            "Sunday",
-                          ][hours.day]
-                        }
-                      </dt>
-                      <dd>
-                        {hours.closed
-                          ? "Closed"
-                          : hours.allDay
-                            ? "24 hours"
-                            : `${hours.opens} – ${hours.closes}${hours.overnight ? " (next day)" : ""}`}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </>
-            )}
-            <p className="small-muted">
-              Confirm exact plan coverage and final charges with the provider.
-              Ambulance listings are for enquiries and do not confirm dispatch.
-            </p>
-            <button
-              className="button primary full-width"
-              disabled={pending === details.id}
-              onClick={() => connect(details)}
-            >
-              Start a conversation <MessagesSquare size={17} />
-            </button>
-          </div>
-        </Modal>
-      ) : null}
-    </>
-  );
-}
 function Modal({
   title,
   onClose,

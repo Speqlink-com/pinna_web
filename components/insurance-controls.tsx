@@ -6,13 +6,14 @@ export type InsuranceCatalogue = {
   providers: { id: string; name: string; aliases: string[]; active: boolean }[];
   plans: { id: string; provider_id: string; name: string; active: boolean }[];
 };
-export function useInsuranceCatalogue() {
+export function useInsuranceCatalogue(enabled = true) {
   const [catalogue, setCatalogue] = useState<InsuranceCatalogue>({
     providers: [],
     plans: [],
   });
   const [error, setError] = useState("");
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     api<InsuranceCatalogue>("insurance/catalogue")
       .then((c) => {
@@ -27,7 +28,7 @@ export function useInsuranceCatalogue() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [enabled]);
   async function reload() {
     const fresh = await api<InsuranceCatalogue>("insurance/catalogue");
     setCatalogue(fresh);

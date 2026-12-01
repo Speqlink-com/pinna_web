@@ -23,6 +23,7 @@ type Place = {
 };
 type Props = {
   providers?: Provider[];
+  selectedProviderId?: string;
   point?: Point | null;
   picking?: boolean;
   preserveViewport?: boolean;
@@ -34,6 +35,7 @@ type Props = {
 
 export function LocationMap({
   providers = noProviders,
+  selectedProviderId,
   point,
   picking = false,
   preserveViewport = false,
@@ -134,7 +136,7 @@ export function LocationMap({
       if (provider.latitude == null || provider.longitude == null) continue;
       const element = document.createElement("button");
       element.type = "button";
-      element.className = `location-marker ${provider.is_open === false ? "closed" : ""}`;
+      element.className = `location-marker ${provider.is_open === false ? "closed" : ""} ${provider.id === selectedProviderId ? "selected" : ""}`;
       element.setAttribute(
         "aria-label",
         `${provider.name}, ${provider.category}. View details`,
@@ -210,7 +212,14 @@ export function LocationMap({
       markers.forEach((m) => m.remove());
       roots.forEach((root) => root.unmount());
     };
-  }, [providers, point, picking, disabled, preserveViewport]);
+  }, [
+    providers,
+    point,
+    picking,
+    disabled,
+    preserveViewport,
+    selectedProviderId,
+  ]);
   useEffect(() => {
     if (query.trim().length < 3 || !token || disabled) {
       return;
@@ -325,7 +334,7 @@ export function LocationMap({
       <div className="map-caption">
         {picking
           ? "Search, click the map or drag the pin to set this business location."
-          : "Select a category icon for provider details. Blue pin: your search location."}
+          : "Select a provider marker for details. The location pin marks your search reference."}
         {!picking && onSearchArea && (
           <button
             type="button"

@@ -1,4 +1,5 @@
 "use client";
+import { AmbulanceWorkspace } from "./ambulance-workspace";
 import { CatalogueImport } from "./catalogue-import";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { InsuranceSelector } from "./insurance-controls";
@@ -237,7 +238,14 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
               "location",
               "documents",
               "history",
-              ...(business ? ["operations"] : []),
+              ...(business
+                ? [
+                    "operations",
+                    ...(selected.portfolio.category === "Ambulance service"
+                      ? ["vehicles"]
+                      : []),
+                  ]
+                : []),
             ];
             setTab(
               !business
@@ -801,6 +809,10 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                 ["location", "Location & optional hours"],
                 ["documents", "Verification documents"],
                 ["history", "Review history"],
+                ...(business &&
+                detail?.portfolio.category === "Ambulance service"
+                  ? [["vehicles", "Vehicles & approval"]]
+                  : []),
                 ...(business && detail
                   ? [["operations", "Availability & stock"]]
                   : []),
@@ -819,6 +831,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
               <form
                 ref={formRef}
                 className="panel client-editor-panel"
+                hidden={tab === "vehicles"}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void run(async () => {
@@ -1715,7 +1728,18 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                   </div>
                 )}
               </form>
-              {detail && (
+              {tab === "vehicles" &&
+                detail &&
+                business &&
+                detail.portfolio.category === "Ambulance service" && (
+                  <AmbulanceWorkspace
+                    key={detail.portfolio.id}
+                    user={user}
+                    mode="operator"
+                    portfolioId={detail.portfolio.id}
+                  />
+                )}
+              {detail && tab !== "vehicles" && (
                 <section className="panel client-submission-panel">
                   <div>
                     <h2>

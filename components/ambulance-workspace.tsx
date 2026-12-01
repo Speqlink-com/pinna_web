@@ -17,6 +17,7 @@ type Vehicle = {
   revision: number;
   name?: string;
   provider_name?: string;
+  provider_published?: boolean;
   phone?: string;
   latitude: number;
   longitude: number;
@@ -40,9 +41,17 @@ type Trip = {
   customer_id?: string;
 };
 const activeStates = ["REQUESTED", "ACCEPTED", "EN_ROUTE", "ARRIVED"];
-export function AmbulanceWorkspace({ user }: { user: User }) {
+export function AmbulanceWorkspace({
+  user,
+  mode,
+  portfolioId,
+}: {
+  user: User;
+  mode?: "operator" | "customer";
+  portfolioId?: string;
+}) {
   const admin = user.role === "ADMIN" || user.role === "SUPER_ADMIN",
-    business = user.role === "BUSINESS";
+    business = user.role === "BUSINESS" && mode !== "customer";
   const [requestVehicle, setRequestVehicle] = useState(""),
     [pickupLabel, setPickupLabel] = useState("");
   const [point, setPoint] = useState<Point | null>(null),
@@ -63,13 +72,21 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
   const load = useCallback(async () => {
     if (admin || business)
       setVehicles(
-        (await api<{ vehicles: Vehicle[] }>("fleet/vehicles")).vehicles,
+        (
+          await api<{ vehicles: Vehicle[] }>(
+            `fleet/vehicles${portfolioId ? `?portfolioId=${portfolioId}` : ""}`,
+          )
+        ).vehicles,
       );
     if (!admin)
       setTrips(
-        (await api<{ requests: Trip[] }>("ambulances/requests")).requests,
+        (
+          await api<{ requests: Trip[] }>(
+            `ambulances/requests?perspective=${business ? "operator" : "customer"}${portfolioId ? `&portfolioId=${portfolioId}` : ""}`,
+          )
+        ).requests,
       );
-  }, [admin, business]);
+  }, [admin, business, portfolioId]);
   useEffect(() => {
     let alive = true;
     void Promise.resolve()
@@ -84,7 +101,11 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
         .then((r) => {
           if (alive)
             setLocations(
-              r.portfolios.filter((p) => p.category === "Ambulance service"),
+              r.portfolios.filter(
+                (p) =>
+                  p.category === "Ambulance service" &&
+                  (!portfolioId || p.id === portfolioId),
+              ),
             );
         })
         .catch((e) => {
@@ -102,9 +123,9 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
       alive = false;
       clearInterval(timer);
     };
-  }, [business, load]);
+  }, [business, load, portfolioId]);
   useEffect(() => {
-    if (!point || admin) return;
+    if (!point || admin || business) return;
     let alive = true,
       pending = false;
     async function poll() {
@@ -130,7 +151,7 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
       alive = false;
       clearInterval(timer);
     };
-  }, [point, admin, radius]);
+  }, [point, admin, business, radius]);
   useEffect(() => {
     if (!selected) return;
     let alive = true,
@@ -285,12 +306,14 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
         <h1>
           {admin
             ? "Review listed vehicles"
-            : "Nearby ambulances & active requests"}
+            : business
+              ? "Vehicles & ambulance operations"
+              : "Nearby ambulances & requests"}
         </h1>
         <p>
-          Only reviewed vehicles with fresh, consented operator location updates
-          appear nearby. An enquiry is not a dispatch until an operator accepts.
-          For an immediate emergency, contact local emergency services directly.
+          {business
+            ? "Register vehicles for this ambulance business. After an Admin approves the business and vehicle, you can share its location and respond to customers. Other business services are managed separately."
+            : "Choose an ambulance provider and request a response. A request becomes an accepted trip only when its operator accepts. For an immediate emergency, contact local emergency services directly."}
         </p>
       </header>
       <ActionFeedback
@@ -303,7 +326,7 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
           setMessage("");
         }}
       />
-      {!admin && (
+      {!admin && !business && (
         <>
           <section className="panel workspace-module-form">
             <h2>Your pickup / search area</h2>
@@ -543,6 +566,98 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
         </>
       )}
       {business && (
+        <section className="ambulance-operator-desk">
+          {" "}
+          <section className="panel workspace-module-form">
+            <h2>Incoming requests</h2>
+            {trips.map((t) => (
+              <button
+                className="workspace-module-row text-link"
+                key={t.id}
+                onClick={() => setSelected(t.id)}
+              >
+                {t.name} · {t.label} · {t.state}
+              </button>
+            ))}
+            {!trips.length && (
+              <p>
+                Customer requests appear here after an approved vehicle starts
+                sharing its availability.
+              </p>
+            )}
+          </section>
+          {tracking && (
+            <section className="panel workspace-module-form">
+              <h2>
+                {tracking.label} · {tracking.state.replaceAll("_", " ")}
+              </h2>
+              <a className="button secondary" href={`tel:${tracking.phone}`}>
+                Call provider
+              </a>
+              {tracking.pickup && <p>Pickup: {tracking.pickup.label}</p>}
+              {tracking.position_at && (
+                <p>
+                  Last operator location:{" "}
+                  {new Date(tracking.position_at).toLocaleString()}. A stale
+                  position is not current movement.
+                </p>
+              )}
+              <div className="client-inline-actions">
+                {(tracking.customer_id === user.id
+                  ? ["cancel"]
+                  : [
+                      "accept",
+                      "reject",
+                      "en_route",
+                      "arrive",
+                      "complete",
+                      "cancel",
+                    ]
+                )
+                  .filter((action) =>
+                    action === "cancel"
+                      ? activeStates.includes(tracking.state)
+                      : (
+                          {
+                            accept: "REQUESTED",
+                            reject: "REQUESTED",
+                            en_route: "ACCEPTED",
+                            arrive: "EN_ROUTE",
+                            complete: "ARRIVED",
+                          } as Record<string, string>
+                        )[action] === tracking.state,
+                  )
+                  .map((action) => (
+                    <button
+                      className="button secondary"
+                      disabled={busy || !activeStates.includes(tracking.state)}
+                      key={action}
+                      onClick={() =>
+                        void run(async () => {
+                          const r = await api<{ message: string }>(
+                            `ambulances/requests/${tracking.id}`,
+                            { revision: tracking.revision, action },
+                          );
+                          setTracking(
+                            (
+                              await api<{ request: Trip }>(
+                                `ambulances/requests/${tracking.id}`,
+                              )
+                            ).request,
+                          );
+                          return r.message;
+                        })
+                      }
+                    >
+                      {action.replaceAll("_", " ")}
+                    </button>
+                  ))}
+              </div>
+            </section>
+          )}
+        </section>
+      )}
+      {business && locations.length > 0 && (
         <form
           className="panel workspace-module-form"
           onSubmit={(e) => {
@@ -564,7 +679,12 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
           <h2>Register a vehicle for fleet review</h2>
           <label>
             Ambulance business location
-            <select name="location" required>
+            <select
+              name="location"
+              required
+              defaultValue={portfolioId ?? ""}
+              key={locations.map((l) => l.id).join(":")}
+            >
               <option value="">Choose location</option>
               {locations.map((l) => (
                 <option value={l.id} key={l.id}>
@@ -632,6 +752,18 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
                   });
                 }}
               >
+                <Link
+                  className="text-link"
+                  href={`/dashboard/applications?portfolio=${v.portfolio_id}`}
+                >
+                  Review this business registration
+                </Link>
+                {!v.provider_published && (
+                  <p>
+                    Approve the business registration before approving its
+                    vehicle.
+                  </p>
+                )}
                 <label>
                   Review rationale
                   <textarea
@@ -645,7 +777,7 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
                   Decision
                   <select name="decision">
                     <option value="reject">Return / reject</option>
-                    <option value="approve">
+                    <option value="approve" disabled={!v.provider_published}>
                       Approve after checking vehicle and operational evidence
                     </option>
                   </select>
@@ -656,6 +788,13 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
               </form>
             ) : (
               <>
+                {(v.review_state !== "APPROVED" || !v.provider_published) && (
+                  <p className="vehicle-awaiting-review">
+                    {!v.provider_published
+                      ? "The business must be published before this vehicle can serve customers."
+                      : "Vehicle submitted. Location sharing and customer service unlock after Admin approval."}
+                  </p>
+                )}
                 <p>
                   Sharing sends this device’s location while this screen is
                   visible. Customers nearby see an approximate point; an
@@ -664,7 +803,11 @@ export function AmbulanceWorkspace({ user }: { user: User }) {
                 </p>
                 <button
                   className="button primary"
-                  disabled={busy || v.review_state !== "APPROVED"}
+                  disabled={
+                    busy ||
+                    v.review_state !== "APPROVED" ||
+                    !v.provider_published
+                  }
                   onClick={() => {
                     if (sharing === v.id) setSharing("");
                     else if (
