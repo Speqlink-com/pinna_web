@@ -4,6 +4,14 @@ import { WorkspaceActivity } from "./workspace-activity";
 import { ServiceRequests, RequestComposer } from "./service-requests";
 import { InsuranceAdmin, useInsuranceCatalogue } from "./insurance-controls";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  ServiceLauncher,
+  ServiceComparison,
+  SearchAssistant,
+  ShareService,
+} from "./discovery-tools";
+import { reversePlace } from "@/lib/places";
 import { LocationMap, type Point } from "./location-map";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -46,6 +54,9 @@ import { IdentityAdmin } from "./identity-admin";
 import { IdentitySecurity } from "./identity-security";
 import { SessionConfirmation } from "./session-confirmation";
 import { Brand } from "./brand";
+import { PersonalWorkspace } from "./personal-workspace";
+import { InventoryWorkspace } from "./inventory-workspace";
+import { AmbulanceWorkspace } from "./ambulance-workspace";
 import { api } from "@/lib/api";
 import { Messages } from "./messages";
 import { ActionFeedback } from "./action-feedback";
@@ -191,6 +202,7 @@ export function Dashboard({
         { key: "applications", label: "Registrations", icon: FileCheck2 },
         { key: "clients", label: "Account access", icon: ShieldCheck },
         { key: "insurance", label: "Insurance catalogue", icon: ShieldCheck },
+        { key: "ambulances", label: "Fleet review", icon: Truck },
         ...(user.role === "SUPER_ADMIN"
           ? [{ key: "team", label: "Admin team", icon: Users }]
           : []),
@@ -199,6 +211,12 @@ export function Dashboard({
       ? [
           { key: "overview", label: "Overview", icon: LayoutGrid },
           { key: "portfolios", label: "My businesses", icon: Building2 },
+          { key: "discover", label: "B2B marketplace", icon: Search },
+          { key: "inventory", label: "Inventory", icon: Building2 },
+          { key: "ambulances", label: "Ambulance operations", icon: Truck },
+          { key: "records", label: "Records & documents", icon: FileCheck2 },
+          { key: "reminders", label: "Reminders", icon: Clock },
+          { key: "bookmarks", label: "Saved services", icon: Bookmark },
           {
             key: "locations",
             label: "Operating desk",
@@ -216,6 +234,10 @@ export function Dashboard({
       : [
           { key: "overview", label: "Discover", icon: Search },
           { key: "saved", label: "Saved providers", icon: Bookmark },
+          { key: "bookmarks", label: "Saved services", icon: Bookmark },
+          { key: "ambulances", label: "Nearby ambulances", icon: Truck },
+          { key: "records", label: "Records & documents", icon: FileCheck2 },
+          { key: "reminders", label: "Reminders", icon: Clock },
           {
             key: "requests",
             label: "Requests & appointments",
@@ -242,6 +264,12 @@ export function Dashboard({
     requests: "Requests & appointments",
     updates: "Updates",
     insurance: "Insurance catalogue",
+    discover: "B2B marketplace",
+    inventory: "Inventory",
+    records: "Records & documents",
+    reminders: "Reminders",
+    bookmarks: "Saved services",
+    ambulances: "Ambulances",
   };
   const notify = (message: string) => setToast(message);
   async function logout() {
@@ -542,7 +570,15 @@ export function Dashboard({
             </div>
           ) : (
             <>
-              {!preview && section === "requests" && !isAdmin ? (
+              {!preview && section === "ambulances" ? (
+                <AmbulanceWorkspace user={user} />
+              ) : !preview && section === "inventory" && isBusiness ? (
+                <InventoryWorkspace />
+              ) : !preview &&
+                ["records", "reminders", "bookmarks"].includes(section) &&
+                !isAdmin ? (
+                <PersonalWorkspace view={section} business={isBusiness} />
+              ) : !preview && section === "requests" && !isAdmin ? (
                 <ServiceRequests user={user} />
               ) : !preview && section === "updates" && !isAdmin ? (
                 <WorkspaceActivity tasks={isBusiness} />
@@ -581,9 +617,11 @@ export function Dashboard({
                   notify={notify}
                   onChanged={refresh}
                 />
-              ) : !isBusiness && !isAdmin ? (
+              ) : (section === "discover" && isBusiness) ||
+                (!isBusiness && !isAdmin) ? (
                 <Discovery
                   savedOnly={section === "saved"}
+                  businessBuyer={isBusiness}
                   preview={preview}
                   notify={notify}
                   onConnect={(id) =>
@@ -1018,12 +1056,17 @@ function Discovery({
   preview,
   notify,
   onConnect,
+  businessBuyer = false,
 }: {
   savedOnly: boolean;
+  businessBuyer?: boolean;
   preview: boolean;
   notify: (s: string) => void;
   onConnect: (id: string) => void;
 }) {
+  const requestedProvider = useSearchParams().get("provider");
+  const [estate, setEstate] = useState("");
+  const [comparison, setComparison] = useState(false);
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState(""),
     [insurance, setInsurance] = useState(""),
@@ -1048,6 +1091,20 @@ function Discovery({
   const providerAction = useRef(false);
   const { catalogue: insuranceCatalogue, error: insuranceError } =
     useInsuranceCatalogue();
+  useEffect(() => {
+    if (!requestedProvider || preview) return;
+    let alive = true;
+    api<{ provider: Provider }>(`directory/${requestedProvider}`)
+      .then((r) => {
+        if (alive) setDetails(r.provider);
+      })
+      .catch((e) => {
+        if (alive) setError(e.message);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [requestedProvider, preview]);
   const searchSequence = useRef(0);
   useEffect(() => {
     let active = true;
@@ -1135,6 +1192,7 @@ function Discovery({
         insurance,
         plan,
         county,
+        area: estate,
         ...(maxPrice ? { maxPrice } : {}),
         ...(radius ? { radius } : {}),
         openNow: String(openNow),
@@ -1168,6 +1226,14 @@ function Discovery({
           lng: position.coords.longitude,
         };
         setCoords(point);
+        void reversePlace(point)
+          .then((place) => {
+            if (place) {
+              setCounty(place.county);
+              setEstate(place.estate);
+            }
+          })
+          .catch(() => {});
         void search(undefined, undefined, undefined, point);
         setLocating(false);
         notify("Nearest providers refreshed for your location.");
@@ -1233,6 +1299,65 @@ function Discovery({
   }
   return (
     <>
+      <ServiceLauncher
+        value={category}
+        onSelect={(value) => {
+          setCategory(value);
+          void search(undefined, value);
+        }}
+      />
+      {!preview && !businessBuyer && (
+        <SearchAssistant
+          point={coords}
+          onResults={(providers, filters, location) => {
+            searchSequence.current++;
+            setProviders(providers);
+            setQuery(String(filters.q ?? ""));
+            setInsurance(String(filters.insurance ?? ""));
+            setMaxPrice(
+              filters.maxPrice == null ? "" : String(filters.maxPrice),
+            );
+            setRadius(filters.radius == null ? "" : String(filters.radius));
+            setSort(String(filters.sort ?? "nearest"));
+            setCounty("");
+            setLoading(false);
+            if (typeof filters.category === "string")
+              setCategory(filters.category);
+            if (typeof filters.area === "string") setEstate(filters.area);
+            setCoords(location);
+          }}
+        />
+      )}
+      {category === "Ambulance service" && !preview && (
+        <Link href="/dashboard/ambulances" className="button primary">
+          See live nearby ambulances
+        </Link>
+      )}
+      <div className="client-inline-actions">
+        <button
+          className="button secondary"
+          aria-pressed={!comparison}
+          onClick={() => setComparison(false)}
+        >
+          Provider cards
+        </button>
+        <button
+          className="button secondary"
+          aria-pressed={comparison}
+          onClick={() => setComparison(true)}
+        >
+          Compare services & prices
+        </button>
+      </div>
+      {comparison && (
+        <ServiceComparison
+          key={`${query}:${maxPrice}:${results.map((p) => p.id).join(",")}`}
+          providers={results}
+          query={query}
+          maxPrice={maxPrice}
+        />
+      )}
+
       <div className="page-heading">
         <div>
           <div className="eyebrow">YOUR CARE. YOUR CHOICE.</div>
@@ -1309,6 +1434,16 @@ function Discovery({
       ) : null}
       {!savedOnly ? (
         <form className="search-panel" onSubmit={search}>
+          <label className="discovery-area">
+            Estate / neighbourhood
+            <input
+              value={estate}
+              maxLength={100}
+              onChange={(e) => setEstate(e.target.value)}
+              placeholder="e.g. Umoja 1"
+            />
+          </label>
+
           <div className="search-main">
             <div className="search-query">
               <PremiumIcon name="search" size={21} />
@@ -1443,9 +1578,9 @@ function Discovery({
                   onChange={(e) => setRadius(e.target.value)}
                 >
                   <option value="">Any distance</option>
-                  {[2, 5, 10, 25, 50].map((v) => (
+                  {[0.5, 1, 2, 5, 10, 25, 50].map((v) => (
                     <option value={v} key={v}>
-                      Within {v} km
+                      Within {v < 1 ? `${v * 1000} m` : `${v} km`}
                     </option>
                   ))}
                 </select>
@@ -1522,10 +1657,18 @@ function Discovery({
         onProvider={setDetails}
         onSearchArea={(point) => {
           setCoords(point);
+          void reversePlace(point)
+            .then((place) => {
+              if (place) {
+                setCounty(place.county);
+                setEstate(place.estate);
+              }
+            })
+            .catch(() => {});
           void search(undefined, undefined, undefined, point);
         }}
       />
-      {loading ? (
+      {comparison ? null : loading ? (
         <div className="workspace-loading">
           <LoaderCircle className="spin" /> Finding providers…
         </div>
@@ -1677,6 +1820,7 @@ function Discovery({
             </a>
             {pending === details.id && <p role="status">{pendingLabel}</p>}
             {error && <p role="alert">{error}</p>}
+            <ShareService portfolioId={details.id} />
             <h4>Insurance plans</h4>
             <div className="insurance-tags">
               {details.insurance.map((p) => (
@@ -1709,6 +1853,42 @@ function Discovery({
                     ? "Request a quote"
                     : `${s.priceType === "from" ? "From " : ""}KES ${s.price.toLocaleString()}`}
                 </strong>
+                <ShareService portfolioId={details.id} offeringId={s.id} />
+                {!preview && s.id && (
+                  <button
+                    type="button"
+                    className="text-link"
+                    disabled={pending === details.id}
+                    aria-label={`Bookmark ${s.name}`}
+                    onClick={async () => {
+                      if (providerAction.current) return;
+                      providerAction.current = true;
+                      setPending(details.id);
+                      setPendingLabel("Bookmarking service…");
+                      try {
+                        await api("bookmarks", {
+                          portfolioId: details.id,
+                          offeringId: s.id,
+                          save: true,
+                        });
+                        notify(
+                          "Service bookmarked. Find it in Bookmarked services.",
+                        );
+                      } catch (e) {
+                        setError(
+                          e instanceof Error
+                            ? e.message
+                            : "Could not bookmark service.",
+                        );
+                      } finally {
+                        setPending("");
+                        providerAction.current = false;
+                      }
+                    }}
+                  >
+                    <Bookmark size={15} /> Bookmark
+                  </button>
+                )}
               </div>
             ))}
             {!preview && (

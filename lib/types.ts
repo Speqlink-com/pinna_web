@@ -88,6 +88,7 @@ export type Provider = Portfolio & {
   }[];
 };
 export type Conversation = {
+  customer_id?: string;
   unread_count?: number;
   id: string;
   provider_name: string;

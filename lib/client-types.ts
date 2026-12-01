@@ -43,6 +43,7 @@ export type ClientService = {
 };
 export type ClientPortfolio = Omit<Portfolio, "services"> & {
   owner_id: string;
+  estate?: string;
   insurance_provider_ids?: string[];
   insurance_plan_ids?: string[];
   owner_name?: string;
@@ -99,6 +100,7 @@ export type PortfolioForm = {
   name: string;
   category: string;
   county: string;
+  estate?: string;
   address: string;
   phone: string;
   registrationNumber: string;

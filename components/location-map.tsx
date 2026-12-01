@@ -9,18 +9,25 @@ import { PremiumIcon } from "./premium-icon";
 
 export type Point = { lat: number; lng: number };
 const noProviders: Provider[] = [];
+import { reversePlace, placeDetails, type PlaceDetails } from "@/lib/places";
 const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 type Place = {
   id: string;
   geometry: { coordinates: [number, number] };
-  properties: { full_address?: string; name: string; place_formatted?: string };
+  properties: {
+    full_address?: string;
+    name: string;
+    place_formatted?: string;
+    context?: Record<string, { name?: string }>;
+  };
 };
 type Props = {
   providers?: Provider[];
   point?: Point | null;
   picking?: boolean;
+  preserveViewport?: boolean;
   disabled?: boolean;
-  onPick?: (point: Point, address?: string) => void;
+  onPick?: (point: Point, address?: string, details?: PlaceDetails) => void;
   onProvider?: (provider: Provider) => void;
   onSearchArea?: (point: Point) => void;
 };
@@ -29,11 +36,27 @@ export function LocationMap({
   providers = noProviders,
   point,
   picking = false,
+  preserveViewport = false,
   disabled = false,
   onPick,
   onProvider,
   onSearchArea,
 }: Props) {
+  const lookupSequence = useRef(0);
+  const lastFittedPoint = useRef<string | null>(null);
+  async function pick(point: Point) {
+    const sequence = ++lookupSequence.current;
+    callbacks.current.onPick?.(point);
+    try {
+      const details = await reversePlace(point, true);
+      if (details && sequence === lookupSequence.current)
+        callbacks.current.onPick?.(point, details.address, details);
+    } catch {
+      setError(
+        "Location selected. Enter county and estate manually if address lookup is unavailable.",
+      );
+    }
+  }
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const callbacks = useRef({
@@ -81,12 +104,12 @@ export function LocationMap({
     locate.on("geolocate", (event: GeolocationPosition) => {
       const p = { lat: event.coords.latitude, lng: event.coords.longitude };
       if (callbacks.current.picking && !callbacks.current.disabled)
-        callbacks.current.onPick?.(p);
+        void pick(p);
       else if (!callbacks.current.picking) callbacks.current.onSearchArea?.(p);
     });
     map.on("click", (e) => {
       if (callbacks.current.picking && !callbacks.current.disabled)
-        callbacks.current.onPick?.({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+        void pick({ lat: e.lngLat.lat, lng: e.lngLat.lng });
     });
     map.on("error", () =>
       setError(
@@ -166,22 +189,28 @@ export function LocationMap({
           .addTo(map)
           .on("dragend", (event) => {
             const p = event.target.getLngLat();
-            callbacks.current.onPick?.({ lat: p.lat, lng: p.lng });
+            void pick({ lat: p.lat, lng: p.lng });
           }),
       );
       bounds.extend([point.lng, point.lat]);
     }
-    if (!bounds.isEmpty())
+    const pointKey = point ? `${point.lat}:${point.lng}` : "none";
+    if (
+      !bounds.isEmpty() &&
+      (!preserveViewport || lastFittedPoint.current !== pointKey)
+    ) {
+      lastFittedPoint.current = pointKey;
       map.fitBounds(bounds, {
         padding: 65,
         maxZoom: picking ? 15 : 13,
         duration: 400,
       });
+    }
     return () => {
       markers.forEach((m) => m.remove());
       roots.forEach((root) => root.unmount());
     };
-  }, [providers, point, picking, disabled]);
+  }, [providers, point, picking, disabled, preserveViewport]);
   useEffect(() => {
     if (query.trim().length < 3 || !token || disabled) {
       return;
@@ -272,6 +301,7 @@ export function LocationMap({
                           ]
                             .filter(Boolean)
                             .join(", "),
+                        placeDetails(place),
                       );
                     else onSearchArea?.(p);
                     setQuery("");

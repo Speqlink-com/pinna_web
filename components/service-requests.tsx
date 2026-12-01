@@ -188,7 +188,7 @@ export function ServiceRequests({ user }: { user: User }) {
           setEnd("");
           setResource("");
         }
-        if (user.role === "BUSINESS") {
+        if (user.role === "BUSINESS" && r.request.customer_id !== user.id) {
           const rs = await api<{ resources: { id: string; name: string }[] }>(
             `portfolios/${r.request.portfolio_id}/appointment-resources`,
           );
@@ -201,7 +201,7 @@ export function ServiceRequests({ user }: { user: User }) {
     return () => {
       active = false;
     };
-  }, [selected, user.role]);
+  }, [selected, user.role, user.id]);
   useUnsavedChanges(Boolean(note.trim() || start || end));
   async function update(e: FormEvent) {
     e.preventDefault();

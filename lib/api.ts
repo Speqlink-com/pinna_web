@@ -27,7 +27,7 @@ export async function api<T>(
       credentials: "same-origin",
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(path === "assistant/search" ? 30000 : 15000),
     });
   } catch {
     throw new ApiError(

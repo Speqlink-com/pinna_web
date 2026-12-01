@@ -18,11 +18,19 @@ const content: Record<
       },
       {
         title: "Your location",
-        text: "Location sharing is optional and begins only after you choose Use my location and allow your browser’s permission request. Coordinates are used for the current discovery search, are not saved to your account, and are not used for background tracking. You can search by county instead.",
+        text: "Location sharing is optional and begins only after you choose Use my location and allow your browser’s permission request. Discovery coordinates support your current search. For an ambulance request, your pickup is encrypted and shared with that operator until the request ends. Operators explicitly start foreground location sharing; nearby users see an approximate position, and an accepted customer can see exact tracking. Only the latest vehicle position is retained, with stale positions cleared. You can search by county or estate instead.",
       },
       {
         title: "Your conversations",
-        text: "Messages are available to the customer and the owner of the portfolio involved in the conversation. Share only information needed for your enquiry. This application does not provide a clinical record or prescription upload service.",
+        text: "Messages are available to the customer, the business owner and explicitly delegated messaging staff. Share only information needed for your enquiry. Your service requests and appointments remain in your private history.",
+      },
+      {
+        title: "Your medical documents and reminders",
+        text: "Medical documents use encrypted private storage. Uploading requires your consent. Only a document that passes its security scan can be shared, and only with a provider owner you select for a stated purpose and limited time. You can revoke future access or delete stored content; downloaded copies and existing backups cannot be recalled. Admin accounts have no application access to your medical documents. Reminders are private; email reminders include the title you choose in your mailbox.",
+      },
+      {
+        title: "Search assistance",
+        text: "When AI search is enabled, your search text and previous filters go to OpenAI to interpret your service requirements. Avoid medical details in search prompts. Your documents, account identity and device coordinates are not attached to AI requests, and response storage is disabled. Matching providers, prices and insurance come from published directory listings. Mapbox processes place lookups and map coordinates when you use maps.",
       },
       {
         title: "Business information",
@@ -56,11 +64,11 @@ const content: Record<
       },
       {
         title: "Provider publication",
-        text: "Portfolio creation does not publish or verify a business. Admin review and Super Admin approval are separate stages. Regulatory evidence and a complete approval process are required before public publication.",
+        text: "Portfolio creation does not publish or verify a business. An authorised Admin can approve a submitted business directly after reviewing its required evidence. Catalogue prices, products and operating availability can be completed or updated later.",
       },
       {
         title: "Ambulance enquiries",
-        text: "An ambulance directory listing or a conversation is an enquiry. It does not create or confirm a dispatch, emergency response, or arrival time.",
+        text: "An ambulance listing or a request is not a confirmed dispatch. An operator must explicitly accept your request. Tracking shows the latest shared position and does not guarantee an arrival time or emergency response. For an immediate emergency, contact local emergency services.",
       },
       {
         title: "Launch status",
@@ -82,7 +90,7 @@ const content: Record<
       },
       {
         title: "Sign in with Google",
-        text: "Use Sign up with Google for a new account and Sign in with Google for an existing Google-linked account. Existing password accounts continue using their password. Google credentials must be configured by the service operator.",
+        text: "Use Google to sign in or create an account. A verified matching Google identity can connect to your existing account; business and admin security checks still apply.",
       },
       {
         title: "Administrative access",
@@ -115,7 +123,7 @@ export function DocumentPage({ document }: { document: string }) {
           <p className="document-intro">{entry.intro}</p>
           {document !== "help" ? (
             <div className="notice">
-              Pre-launch application notice · Updated 9 November 2026. Pinnaa
+              Pre-launch application notice · Updated 1 December 2026. Pinnaa
               must finalize its operating policies before public launch.
             </div>
           ) : null}

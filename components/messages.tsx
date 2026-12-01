@@ -170,14 +170,14 @@ function MessagesInbox({
               }}
             >
               <span className="avatar">
-                {(user.role === "BUSINESS"
+                {(user.role === "BUSINESS" && c.customer_id !== user.id
                   ? c.customer_name
                   : c.provider_name
                 ).slice(0, 1)}
               </span>
               <span>
                 <strong>
-                  {user.role === "BUSINESS"
+                  {user.role === "BUSINESS" && c.customer_id !== user.id
                     ? `${c.customer_name} · ${c.provider_name}`
                     : c.provider_name}
                 </strong>

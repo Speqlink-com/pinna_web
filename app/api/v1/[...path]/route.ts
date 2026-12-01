@@ -17,10 +17,19 @@ async function handle(request: NextRequest, context: Context) {
     let body: string | Uint8Array | undefined;
     if (request.method !== "GET") {
       checkOrigin(request);
-      const upload = /^portfolios\/[a-f0-9-]{36}\/documents\/upload$/i.test(
-        path,
-      );
-      const maximum = upload ? 3 * 1024 * 1024 : 32768;
+      const upload =
+        /^(?:portfolios\/[a-f0-9-]{36}\/documents|documents)\/upload$/i.test(
+          path,
+        );
+      const catalogue =
+        /^portfolios(?:\/[a-f0-9-]{36}(?:\/(?:catalogue|operations))?)?$/i.test(
+          path,
+        );
+      const maximum = upload
+        ? 3 * 1024 * 1024
+        : catalogue
+          ? 1024 * 1024
+          : 32768;
       if (upload && !request.headers.get("x-pinna-evidence"))
         throw new Problem(400, "Add the document details.");
       if ((request.headers.get("x-pinna-evidence")?.length ?? 0) > 4096)

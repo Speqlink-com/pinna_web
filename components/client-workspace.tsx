@@ -1,4 +1,5 @@
 "use client";
+import { CatalogueImport } from "./catalogue-import";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { InsuranceSelector } from "./insurance-controls";
 import { LocationMap } from "./location-map";
@@ -87,6 +88,7 @@ function normalize(p: ClientPortfolio): PortfolioForm {
     name: p.name,
     category: p.category,
     county: p.county,
+    estate: p.estate ?? "",
     address: p.address,
     phone: p.phone,
     registrationNumber: p.registration_number,
@@ -1034,6 +1036,16 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                           }}
                         />
                       </label>
+                      {catalogueEditable && (
+                        <CatalogueImport
+                          services={form.services}
+                          onImport={(items) => {
+                            patch("services", items);
+                            setCatalogueSearch("");
+                            setCataloguePage(0);
+                          }}
+                        />
+                      )}
                       <div className="client-services">
                         {form.services
                           .map((service, index) => ({ service, index }))
@@ -1252,7 +1264,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                         <button
                           className="button secondary"
                           type="button"
-                          disabled={form.services.length >= 100}
+                          disabled={form.services.length >= 1000}
                           onClick={() => {
                             setCatalogueSearch("");
                             setCataloguePage(
@@ -1328,13 +1340,19 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                           ? { lat: form.latitude, lng: form.longitude }
                           : null
                       }
-                      onPick={(point, address) => {
+                      onPick={(point, address, place) => {
                         setForm((previous) =>
                           previous
                             ? {
                                 ...previous,
                                 latitude: point.lat,
                                 longitude: point.lng,
+                                ...(place?.county
+                                  ? { county: place.county }
+                                  : {}),
+                                ...(place?.estate
+                                  ? { estate: place.estate }
+                                  : {}),
                                 ...(address
                                   ? { address: address.slice(0, 300) }
                                   : {}),
@@ -1345,6 +1363,13 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                     />
                     <fieldset disabled={!editable || busy}>
                       <div className="client-fields">
+                        <Field label="Estate / neighbourhood">
+                          <input
+                            value={form.estate ?? ""}
+                            maxLength={100}
+                            onChange={(e) => patch("estate", e.target.value)}
+                          />
+                        </Field>
                         <Field label="County">
                           <input
                             value={form.county}

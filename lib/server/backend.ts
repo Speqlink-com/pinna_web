@@ -48,7 +48,9 @@ export async function backendFetch(
     method: options.method ?? "GET",
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(options.evidence ? 30000 : 12000),
+    signal: AbortSignal.timeout(
+      options.evidence || path === "assistant/search" ? 30000 : 12000,
+    ),
     headers: {
       "X-Pinna-Proxy-Key": key,
       ...(options.body
@@ -97,7 +99,7 @@ export async function proxyBackend(
   });
   if (
     response.ok &&
-    /^portfolios\/[a-f0-9-]{36}\/documents\/[a-f0-9-]{36}\/download$/i.test(
+    /^(?:portfolios\/[a-f0-9-]{36}\/documents|documents)\/[a-f0-9-]{36}\/download$/i.test(
       path,
     )
   ) {

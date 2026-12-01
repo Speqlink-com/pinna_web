@@ -15,11 +15,29 @@ export default async function DashboardPage({
   const section = parts[0] ?? "overview";
   const allowed =
     user.role === "USER"
-      ? ["overview", "saved", "requests", "updates", "messages", "settings"]
+      ? [
+          "overview",
+          "discover",
+          "saved",
+          "bookmarks",
+          "reminders",
+          "records",
+          "ambulances",
+          "requests",
+          "updates",
+          "messages",
+          "settings",
+        ]
       : user.role === "BUSINESS"
         ? [
             "overview",
             "portfolios",
+            "discover",
+            "inventory",
+            "bookmarks",
+            "reminders",
+            "records",
+            "ambulances",
             "locations",
             "staff",
             "requests",
@@ -33,10 +51,18 @@ export default async function DashboardPage({
               "applications",
               "clients",
               "insurance",
+              "ambulances",
               "team",
               "settings",
             ]
-          : ["overview", "applications", "clients", "insurance", "settings"];
+          : [
+              "overview",
+              "applications",
+              "clients",
+              "insurance",
+              "ambulances",
+              "settings",
+            ];
   if (!allowed.includes(section)) notFound();
   return (
     <Dashboard key={`${user.id}:${section}`} user={user} section={section} />
