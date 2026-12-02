@@ -1,11 +1,14 @@
 import { confirmIdentity } from "./reauthentication";
 
+export type ValidationIssue = { field: string; label: string; message: string };
+
 export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
     public code?: string,
     public resendAfter?: number,
+    public issues: ValidationIssue[] = [],
   ) {
     super(message);
     this.name = "ApiError";
@@ -59,6 +62,15 @@ export async function api<T>(
       response.status,
       typeof data.code === "string" ? data.code : undefined,
       typeof data.resendAfter === "number" ? data.resendAfter : undefined,
+      Array.isArray(data.issues)
+        ? data.issues.filter(
+            (i: ValidationIssue) =>
+              i &&
+              typeof i.field === "string" &&
+              typeof i.label === "string" &&
+              typeof i.message === "string",
+          )
+        : [],
     );
   }
   return data;

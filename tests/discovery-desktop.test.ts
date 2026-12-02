@@ -116,6 +116,14 @@ test("discovery keeps search, list and map in one workspace and combines service
   const calls: string[] = [];
   globalThis.fetch = async (url) => {
     calls.push(String(url));
+    if (String(url).includes("/providers?")) {
+      const search = new URL(String(url), "http://localhost").searchParams;
+      if (search.has("plan") && !search.get("plan"))
+        return Response.json(
+          { error: "Insurance plan: Choose a valid item from the list." },
+          { status: 400 },
+        );
+    }
     return Response.json(
       String(url).includes("insurance/catalogue")
         ? { providers: [], plans: [] }
@@ -139,6 +147,12 @@ test("discovery keeps search, list and map in one workspace and combines service
       ),
     );
     await settle();
+    assert.match(node.textContent!, /Synthetic test clinic/);
+    const initialQuery = new URL(
+      calls.find((u) => u.startsWith("/api/v1/providers?"))!,
+      "http://localhost",
+    ).searchParams;
+    assert.equal(initialQuery.has("plan"), false);
     assert.ok(node.querySelector(".discovery-searchbar"));
     assert.ok(node.querySelector(".discovery-body .discovery-results"));
     assert.ok(

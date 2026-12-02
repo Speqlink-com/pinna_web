@@ -504,3 +504,129 @@ for (const outcome of [
       await cleanup(root, node);
     }
   });
+
+test("a catalogue rejection opens the exact product page and preserves the unsaved draft", async () => {
+  const portfolio = {
+    id,
+    owner_id: user.id,
+    name: "Synthetic Agrovet",
+    category: "Agrovet",
+    county: "Nairobi",
+    address: "Synthetic road",
+    phone: "+254700000000",
+    registration_number: "LOCAL",
+    description: "",
+    licensing_authority: "",
+    license_number: "",
+    insurance: [],
+    services: Array.from({ length: 100 }, (_, i) => ({
+      name: `Synthetic product ${i + 1}`,
+      price: i === 25 ? -1 : 650,
+      priceType: "fixed",
+      kind: "product",
+      sku: `AG-${i}`,
+    })),
+    latitude: -1.3,
+    longitude: 36.8,
+    category_details: {},
+    opening_hours: [],
+    revision: 1,
+    updated_at: new Date().toISOString(),
+    verification_expires_on: null,
+    review_note: null,
+    archived_at: null,
+    status: "DRAFT",
+    created_at: new Date().toISOString(),
+  };
+  let posts = 0;
+  globalThis.fetch = async (input, options) => {
+    const path = String(input);
+    if (options?.method === "POST") {
+      posts++;
+      const body = JSON.parse(String(options.body));
+      assert.equal(body.services.length, 100);
+      assert.equal(body.name, "Synthetic Agrovet");
+      return Response.json(
+        {
+          error: "Offering 26 · Price: Enter 0 or more.",
+          code: "VALIDATION_ERROR",
+          issues: [
+            {
+              field: "services.25.price",
+              label: "Offering 26 · Price",
+              message: "Enter 0 or more.",
+            },
+          ],
+        },
+        { status: 400 },
+      );
+    }
+    if (path.includes("portfolios/options"))
+      return Response.json({
+        categories: { Agrovet: [] },
+        documentKinds: [],
+        maxDocumentBytes: 3000000,
+        currency: "KES",
+      });
+    if (path.includes("client/profile"))
+      return Response.json({ profile: null });
+    if (path.includes("insurance/catalogue"))
+      return Response.json({ providers: [], plans: [] });
+    if (path.endsWith("portfolios/" + id))
+      return Response.json({
+        portfolio,
+        businessProfile: null,
+        documents: [],
+        requirements: [],
+        submissions: [],
+        history: [],
+        submissionSnapshot: null,
+      });
+    if (path.includes("/portfolios?"))
+      return Response.json({
+        portfolios: [portfolio],
+        counts: { DRAFT: 1 },
+        nextOffset: null,
+      });
+    throw Error("Unexpected " + path);
+  };
+  const { node, root } = mount();
+  try {
+    await act(async () =>
+      root.render(createElement(ClientWorkspace, { user })),
+    );
+    await settle();
+    await act(async () =>
+      node
+        .querySelector("form.client-editor-panel")!
+        .dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+    await settle();
+    assert.equal(posts, 1);
+    assert.match(
+      node.querySelector("[role=alert]")!.textContent!,
+      /Offering 26.*Enter 0 or more/,
+    );
+    assert.ok(node.querySelector('[aria-label="Registration corrections"]'));
+    assert.match(node.querySelector(".ops-pagination")!.textContent!, /Page 3/);
+    assert.equal(
+      node.querySelector<HTMLInputElement>(".client-service-row input")!.value,
+      "Synthetic product 25",
+    );
+    assert.equal(node.querySelectorAll(".client-service-row").length, 12);
+    assert.ok(
+      [
+        ...node.querySelectorAll<HTMLInputElement>(".client-service-row input"),
+      ].some((e) => e.value === "Synthetic product 26"),
+    );
+    await act(async () => button("Portfolio details").click());
+    assert.equal(
+      node.querySelector<HTMLInputElement>(".client-fields input")!.value,
+      "Synthetic Agrovet",
+    );
+  } finally {
+    await cleanup(root, node);
+  }
+});

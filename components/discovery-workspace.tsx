@@ -246,7 +246,7 @@ export function Discovery({
         county: next.county,
         category: next.category,
         insurance: next.insurance,
-        plan: next.plan,
+        ...(next.plan ? { plan: next.plan } : {}),
         sort: next.sort,
         openNow: String(next.openNow),
         ...(next.maxPrice ? { maxPrice: next.maxPrice } : {}),

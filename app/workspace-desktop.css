@@ -4,7 +4,7 @@
   --p-teal-dark: #07505c;
   --p-teal-soft: #eaf5f6;
   --p-ink: #191919;
-  --p-muted: #626262;
+  --p-muted: #454545;
   --p-line: #e1e8eb;
   --p-coral: #555;
   --card-shadow: none;
@@ -1703,4 +1703,174 @@
 .location-marker:focus-visible {
   outline: 3px solid #047b90;
   outline-offset: 3px;
+}
+
+/* The workspace uses the same crisp type and restrained palette as sign-in. */
+.pinnaa-workspace .nav-item {
+  font-size: 14px;
+  color: #333;
+}
+.pinnaa-workspace .nav-item.active {
+  color: #07505c;
+}
+.pinnaa-workspace .workspace-type strong {
+  font-size: 14px;
+  color: #222;
+}
+.pinnaa-workspace
+  :is(
+    .client-page-heading p,
+    .client-section-title p,
+    .provider-section-heading p,
+    .provider-page-heading p,
+    .client-card-description
+  ) {
+  color: #414141;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.pinnaa-workspace
+  :is(
+    .client-section-title h2,
+    .client-section-title h3,
+    .client-subheading,
+    .operations-panel h2
+  ) {
+  color: #191919;
+  font-weight: 600;
+}
+.pinnaa-workspace .client-section-title h2 {
+  font-size: 23px;
+  letter-spacing: -0.5px;
+}
+.pinnaa-workspace .client-page-heading .eyebrow {
+  color: #454545;
+  font-size: 11px;
+}
+.pinnaa-workspace .client-editor-nav button {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  border-radius: 7px;
+}
+.pinnaa-workspace .client-editor-nav button span {
+  font-size: 12px;
+  color: #545454;
+}
+.pinnaa-workspace .client-editor-nav button.active {
+  color: #07505c;
+  background: #eaf5f6;
+}
+.pinnaa-workspace .client-field > span {
+  color: #242424;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pinnaa-workspace .client-field small {
+  color: #505050;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pinnaa-workspace .client-field :is(input, select, textarea) {
+  color: #202020;
+  font-size: 15px;
+  font-weight: 400;
+  border-color: #bfc5c8;
+  background: #fff;
+}
+.pinnaa-workspace :is(input, textarea)::placeholder {
+  color: #656565;
+  opacity: 1;
+}
+.pinnaa-workspace
+  :is(
+    .client-editor-summary,
+    .client-card-location,
+    .client-card-facts,
+    .client-editor-footer,
+    .client-hours-row,
+    .client-check
+  ) {
+  color: #454545;
+  font-size: 13px;
+}
+.pinnaa-workspace
+  :is(
+    .client-metrics,
+    .client-editor-panel,
+    .client-submission-panel,
+    .client-evidence,
+    .catalogue-import
+  ) {
+  box-shadow: none;
+  border-color: #d8dcde;
+}
+.pinnaa-workspace .client-service-row {
+  background: #fff;
+  border: 1px solid #d8dcde;
+  border-radius: 9px;
+}
+.pinnaa-workspace .catalogue-import {
+  background: #fafafa;
+}
+.pinnaa-workspace .catalogue-import h3 {
+  font-size: 18px;
+  color: #191919;
+}
+.pinnaa-workspace .catalogue-import p {
+  color: #454545;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.pinnaa-workspace .client-editor-footer {
+  box-shadow: none;
+  border-color: #d8dcde;
+}
+.pinnaa-workspace .stat-card {
+  border-top-color: #d8dcde;
+}
+.pinnaa-workspace .stat-card:first-child {
+  border-top-color: #047b90;
+}
+.registration-corrections {
+  background: #fff;
+  border: 1px solid #bd7777;
+  border-left: 4px solid #9a3232;
+  border-radius: 8px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  color: #272727;
+}
+.registration-corrections h2 {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+.registration-corrections p {
+  color: #454545;
+  font-size: 14px;
+}
+.registration-corrections ul {
+  margin: 12px 0 0;
+  padding-left: 20px;
+}
+.registration-corrections li + li {
+  margin-top: 8px;
+}
+.registration-corrections button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 14px;
+  text-align: left;
+  color: #762828;
+  line-height: 1.6;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pinnaa-workspace .action-feedback {
+  box-shadow: none;
+  border-color: #b4c8cc;
+}
+.pinnaa-workspace .action-feedback-error {
+  border-color: #bd7777;
 }

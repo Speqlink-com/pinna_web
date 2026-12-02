@@ -28,7 +28,11 @@ import {
   ChevronRight,
   BriefcaseBusiness,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, ApiError, type ValidationIssue } from "@/lib/api";
+import {
+  preparePortfolioDraft,
+  correctionSection,
+} from "@/lib/portfolio-draft";
 import { ActionFeedback } from "./action-feedback";
 import { PremiumIcon } from "./premium-icon";
 import type {
@@ -184,6 +188,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     [registrationChecked, setRegistrationChecked] = useState(false),
     [pending, setPending] = useState("");
   const [catalogueSearch, setCatalogueSearch] = useState("");
+  const [corrections, setCorrections] = useState<ValidationIssue[]>([]);
   const [busyLabel, setBusyLabel] = useState("Processing request…");
   const actionInFlight = useRef(false);
   const [cataloguePage, setCataloguePage] = useState(0);
@@ -211,6 +216,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
       router.replace("/dashboard/portfolios", { scroll: false });
     setPending("");
     setError("");
+    setCorrections([]);
   }
   const path = () =>
     `portfolios?offset=${offset}&archived=${archived}${status ? `&status=${status}` : ""}${query ? `&q=${encodeURIComponent(query)}` : ""}`;
@@ -312,15 +318,28 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     setBusy(true);
     setError("");
     setMessage("");
+    setCorrections([]);
     try {
       await work();
     } catch (e) {
+      if (e instanceof ApiError && e.issues.length && form) {
+        setCorrections(e.issues);
+        showCorrection(e.issues[0]);
+      }
       setError(
         e instanceof Error ? e.message : "The request could not be completed.",
       );
     } finally {
       actionInFlight.current = false;
       setBusy(false);
+    }
+  }
+  function showCorrection(issue: ValidationIssue) {
+    setTab(correctionSection(issue.field, issue.message));
+    const offering = /^services\.(\d+)/.exec(issue.field);
+    if (offering) {
+      setCatalogueSearch("");
+      setCataloguePage(Math.floor(Number(offering[1]) / 12));
     }
   }
   async function open(id: string) {
@@ -331,17 +350,12 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
     setReviewNote("");
     setRegistrationChecked(false);
     setPending("");
+    setCorrections([]);
   }
   async function persist() {
     if (!form) throw new Error("Choose a portfolio.");
-    const { revision, ...draft } = form;
-    draft.insurance = draft.insurance.filter((x) => x.trim());
-    draft.categoryDetails = Object.fromEntries(
-      Object.entries(draft.categoryDetails).map(([k, v]) => [
-        k,
-        Array.isArray(v) ? v.filter((x) => x.trim()) : v,
-      ]),
-    );
+    const revision = form.revision;
+    const draft = preparePortfolioDraft(form);
     const catalogueOnly =
       detail?.portfolio.status === "APPROVED" && tab === "services";
     const result = await api<{ portfolio: ClientPortfolio; message: string }>(
@@ -362,8 +376,31 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
           ? { ...draft, revision }
           : draft,
     );
-    await open(result.portfolio.id);
-    await refresh();
+    // The write has committed. Retain its ID even when a subsequent read fails.
+    setDetail((previous) =>
+      previous
+        ? { ...previous, portfolio: result.portfolio }
+        : {
+            portfolio: result.portfolio,
+            businessProfile: profile,
+            documents: [],
+            requirements: [
+              "Refresh the saved draft before submitting it for review.",
+            ],
+            submissions: [],
+            history: [],
+            submissionSnapshot: null,
+          },
+    );
+    setForm(normalize(result.portfolio));
+    try {
+      await open(result.portfolio.id);
+      await refresh();
+    } catch {
+      setError(
+        "Your changes were saved successfully. The latest view could not be loaded. Use Reload saved version to refresh; you do not need to create another draft.",
+      );
+    }
     return result.portfolio;
   }
   function patch<K extends keyof PortfolioForm>(
@@ -828,6 +865,30 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
               ))}
             </nav>
             <div className="client-editor-content">
+              {corrections.length > 0 && (
+                <section
+                  className="registration-corrections"
+                  aria-label="Registration corrections"
+                >
+                  <h2>Check these entries</h2>
+                  <p>
+                    Your changes are still here. Select an entry to open its
+                    section.
+                  </p>
+                  <ul>
+                    {corrections.map((issue, index) => (
+                      <li key={`${issue.field}:${index}`}>
+                        <button
+                          type="button"
+                          onClick={() => showCorrection(issue)}
+                        >
+                          <strong>{issue.label}</strong>: {issue.message}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <form
                 ref={formRef}
                 className="panel client-editor-panel"
@@ -835,8 +896,12 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                 onSubmit={(e) => {
                   e.preventDefault();
                   void run(async () => {
-                    await persist();
-                    setMessage("Portfolio saved.");
+                    const saved = await persist();
+                    setMessage(
+                      saved.status === "APPROVED"
+                        ? "Catalogue saved. Your registration stays approved."
+                        : "Business draft saved. Your catalogue changes have been saved with it.",
+                    );
                   });
                 }}
               >
