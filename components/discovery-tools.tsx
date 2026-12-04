@@ -291,12 +291,6 @@ export function SearchAssistant({
   return (
     <section className="search-assistant">
       <h2>Tell Pinnaa what you’re looking for</h2>
-      <p>
-        Try “a pharmacy in Umoja 1 under KES 1,000 with Jubilee”, or just “Umoja
-        1”. Search assistance compares published listings; it does not provide
-        diagnosis. Use service and area names; avoid personal medical details.
-        When AI search is enabled, your search text is sent to our AI service.
-      </p>
       <form onSubmit={ask}>
         <label className="sr-only" htmlFor="assistant-prompt">
           Describe your service search
