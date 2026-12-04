@@ -1,0 +1,308 @@
+/* The workspace frame carries the same deep teal and coral as Pinnaa sign-in. */
+.pinnaa-workspace {
+  --p-coral: #ff7f50;
+  --workspace-deep: #073e49;
+  --workspace-brand: #047b90;
+  --workspace-mint: #b9e5e9;
+  background: #eaf2f3;
+}
+.pinnaa-workspace .sidebar {
+  background:
+    radial-gradient(ellipse at 0 100%, #047b9059, transparent 65%),
+    linear-gradient(175deg, #073e49 0%, #084955 65%, #07505c 100%);
+  border-right: 1px solid #063b46;
+  box-shadow: 3px 0 16px #073e4912;
+  color: #eef9fa;
+}
+.pinnaa-workspace .sidebar-logo {
+  border-bottom: 1px solid #ffffff15;
+  margin-bottom: 15px;
+}
+.pinnaa-workspace .sidebar .brand,
+.pinnaa-workspace .sidebar .brand-wordmark {
+  color: #fff;
+}
+.pinnaa-workspace .sidebar .brand-dot {
+  color: #ff956e;
+}
+.pinnaa-workspace .sidebar .brand-emblem {
+  background: #f4fbfc;
+  padding: 4px;
+  border-radius: 11px;
+}
+.pinnaa-workspace .sidebar .workspace-type {
+  background: #ffffff0b;
+  border-color: #ffffff25;
+}
+.pinnaa-workspace .sidebar .workspace-type strong {
+  color: #fff;
+}
+.pinnaa-workspace .sidebar .workspace-type div > span {
+  color: #c1dde1;
+}
+.pinnaa-workspace .sidebar .workspace-type-icon {
+  color: #b9e5e9;
+  background: #ffffff13;
+  border: 1px solid #ffffff1c;
+}
+.pinnaa-workspace .sidebar .nav-caption {
+  color: #9fcbd2;
+}
+.pinnaa-workspace .sidebar .nav-item {
+  color: #e1f1f3;
+}
+.pinnaa-workspace .sidebar .nav-item:hover {
+  color: #fff;
+  background: #ffffff12;
+  border-color: #ffffff12;
+}
+.pinnaa-workspace .sidebar .nav-item.active {
+  background: linear-gradient(110deg, #047b90, #096b7c);
+  color: #fff;
+  border-color: #4dabb959;
+  box-shadow:
+    inset 3px 0 #ff956e,
+    0 3px 10px #032a351a;
+}
+.pinnaa-workspace .sidebar .premium-icon {
+  filter: none;
+  opacity: 1;
+  background: #e7f2f4;
+  border-radius: 5px;
+}
+.pinnaa-workspace .sidebar .nav-count {
+  color: #fff;
+  background: #ffffff20;
+  border: 1px solid #ffffff25;
+}
+.pinnaa-workspace .sidebar nav {
+  scrollbar-color: #4a8792 transparent;
+}
+.pinnaa-workspace .sidebar-profile {
+  border-top-color: #ffffff24;
+  background: #052f3b35;
+}
+.pinnaa-workspace .sidebar-profile strong {
+  color: #fff;
+}
+.pinnaa-workspace .sidebar-profile div > span {
+  color: #bedce1;
+}
+.pinnaa-workspace .sidebar-profile .avatar {
+  background: #dceff2;
+  color: #07505c;
+  border-color: #b1d8df;
+}
+.pinnaa-workspace .sidebar .mobile-close {
+  color: #fff;
+  background: #ffffff10;
+  border: 1px solid #ffffff25;
+}
+.pinnaa-workspace .workspace-header {
+  background: linear-gradient(105deg, #07505c 0%, #066477 48%, #047b90 100%);
+  border-bottom: 1px solid #095967;
+  box-shadow: 0 3px 12px #073e4914;
+  color: #fff;
+}
+.pinnaa-workspace .workspace-header > div:first-child > strong {
+  color: #fff;
+}
+.pinnaa-workspace .workspace-header > div:first-child > span {
+  color: #cce5e9;
+}
+.pinnaa-workspace .workspace-header .secure-label {
+  color: #fff;
+}
+.pinnaa-workspace .workspace-header .icon-button {
+  color: #07505c;
+  background: #e4f0f2;
+  border: 1px solid #bed8df;
+  border-radius: 7px;
+}
+.pinnaa-workspace .workspace-header .icon-button:hover {
+  background: #fff;
+}
+.pinnaa-workspace
+  .workspace-header
+  :is(
+    .icon-button,
+    .secure-label,
+    .account-profile-icon,
+    .provider-header-search
+  )
+  > .premium-icon {
+  filter: none;
+}
+.pinnaa-workspace .workspace-header .account-profile-icon {
+  display: grid;
+  place-items: center;
+  background: #ffffff18;
+  border: 1px solid #ffffff30;
+  border-radius: 50%;
+  padding: 3px;
+}
+.pinnaa-workspace .workspace-header .account-profile-icon:hover {
+  background: #ffffff2b;
+}
+.pinnaa-workspace .provider-header-search {
+  background: #ffffff0e;
+  border: 1px solid #ffffff36;
+  border-radius: 8px;
+  padding-inline: 11px;
+}
+.pinnaa-workspace .provider-header-search input {
+  color: #fff;
+  background: transparent;
+}
+.pinnaa-workspace .provider-header-search input::placeholder {
+  color: #d0e8ec;
+}
+.pinnaa-workspace .workspace-header :is(a, button, input):focus-visible,
+.pinnaa-workspace .sidebar :is(a, button):focus-visible {
+  outline: 2px solid #ffb393;
+  outline-offset: 3px;
+}
+.pinnaa-workspace .workspace-content {
+  background: linear-gradient(145deg, #eaf3f4, #f6f9fa 65%);
+}
+.pinnaa-workspace .workspace-footer {
+  background: transparent;
+  border-top-color: #cfdee2;
+}
+.pinnaa-workspace .preview-banner {
+  background: #e2f1f3;
+  border-bottom-color: #bedce1;
+  color: #24535e;
+}
+.pinnaa-workspace .discovery-heading {
+  background: linear-gradient(105deg, #eaf4f5 0%, #f6fafb 100%);
+}
+.pinnaa-workspace .discovery-searchbar {
+  background: #f6fafb;
+}
+.pinnaa-workspace .discovery-workspace-tabs {
+  background: linear-gradient(100deg, #dfedf0, #edf6f7);
+  border-bottom-color: #bdd8de;
+}
+.pinnaa-workspace .discovery-tablist {
+  gap: 5px;
+}
+.pinnaa-workspace .discovery-tablist > button {
+  color: #315a64;
+  min-height: 37px;
+  margin-block: 8px;
+  padding-inline: 19px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+.pinnaa-workspace .discovery-tablist > button:hover {
+  background: #d7eaed;
+  color: #07505c;
+}
+.pinnaa-workspace .discovery-tablist > button[aria-selected="true"] {
+  color: #fff;
+  background: linear-gradient(115deg, #07505c, #047b90);
+  border-color: #047b90;
+  box-shadow: 0 2px 5px #07505c18;
+}
+.pinnaa-workspace .discovery-selected-service button {
+  background: #f8fcfc;
+  border-color: #b7d4dc;
+}
+.pinnaa-workspace .service-launchpad {
+  background:
+    radial-gradient(ellipse at 100% 0, #d9edf0 0, transparent 60%),
+    linear-gradient(140deg, #eaf3f4, #f3f7f8);
+}
+.pinnaa-workspace .service-launchpad-card,
+.pinnaa-workspace .personal-discovery-panel {
+  border-color: #cbdfe3;
+  box-shadow: 0 4px 14px #073e4906;
+}
+.pinnaa-workspace .service-launchpad-card > header {
+  background: linear-gradient(115deg, #fff, #f1f8f9);
+  border-bottom: 1px solid #e6eff1;
+}
+.pinnaa-workspace .service-launchpad-icon {
+  color: #047b90;
+  background: linear-gradient(145deg, #dceef1, #f2f8f9);
+  border: 1px solid #d1e6ea;
+}
+.pinnaa-workspace .service-launchpad-item:hover .service-launchpad-icon,
+.pinnaa-workspace
+  .service-launchpad-item[aria-pressed="true"]
+  .service-launchpad-icon {
+  color: #fff;
+  background: linear-gradient(145deg, #047b90, #07505c);
+  border-color: #047b90;
+}
+.pinnaa-workspace .personal-discovery-heading {
+  background:
+    radial-gradient(ellipse at 100% 0, #1490a35c, transparent 70%),
+    linear-gradient(135deg, #073e49, #075c6c);
+}
+.pinnaa-workspace .personal-discovery-heading .desk-eyebrow {
+  color: #b9e5e9;
+}
+.pinnaa-workspace .personal-discovery-heading h2 {
+  color: #fff;
+}
+.pinnaa-workspace .personal-discovery-heading p {
+  color: #d0e7eb;
+}
+.pinnaa-workspace .personal-discovery-links {
+  padding-top: 8px;
+}
+.pinnaa-workspace .discovery-map-heading {
+  background: #eaf4f6;
+  border-bottom-color: #c7dde2;
+  color: #07505c;
+}
+.pinnaa-workspace .discovery-body[data-view="providers"] .discovery-results {
+  background: #edf4f5;
+}
+.pinnaa-workspace .client-editor-nav button.active,
+.pinnaa-workspace .client-portfolio-tabs button.active {
+  color: #fff;
+  background: linear-gradient(110deg, #07505c, #047b90);
+  border-color: #047b90;
+}
+.pinnaa-workspace .client-editor-nav button.active span {
+  color: #cce9ed;
+}
+@media (max-width: 1250px) {
+  .pinnaa-workspace .personal-discovery-heading {
+    border-radius: 15px 0 0 0;
+  }
+}
+@media (max-width: 680px) {
+  .pinnaa-workspace .discovery-tablist > button {
+    padding-inline: 12px;
+  }
+  .pinnaa-workspace .personal-discovery-heading {
+    border-radius: 15px 15px 0 0;
+  }
+  .pinnaa-workspace .sidebar-backdrop {
+    background: #042c38a6;
+  }
+}
+
+.pinnaa-workspace .stat-card:nth-child(n) {
+  border-top-color: #047b90;
+}
+.pinnaa-workspace .stat-card:nth-child(3) {
+  border-top-color: #ff7f50;
+}
+
+.pinnaa-workspace .provider-header-search > .premium-icon {
+  background: #e7f2f4;
+  border-radius: 4px;
+}
+@media (max-width: 960px) {
+  .pinnaa-workspace .sidebar {
+    z-index: 60;
+  }
+  .pinnaa-workspace .sidebar-backdrop {
+    z-index: 55;
+  }
+}

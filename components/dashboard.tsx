@@ -287,7 +287,7 @@ export function Dashboard({
       </a>
       <aside className={`sidebar ${menu ? "sidebar-open" : ""}`}>
         <div className="sidebar-logo">
-          <Brand />
+          <Brand light />
           <button
             className="icon-button mobile-close"
             aria-label="Close navigation"
