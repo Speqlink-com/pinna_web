@@ -571,3 +571,25 @@
     padding: 0 15px 12px;
   }
 }
+
+/* Supplied artwork stays inside the existing service circles. */
+.pinnaa-workspace .service-launchpad-icon > .service-launchpad-artwork {
+  display: block;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  background: transparent;
+  border-radius: 0;
+  filter: none;
+}
+.pinnaa-workspace .service-launchpad-icon > .service-launchpad-artwork-pet {
+  filter: invert(1) opacity(0.75);
+  mix-blend-mode: multiply;
+}
+.pinnaa-workspace .service-launchpad-item:hover .service-launchpad-artwork-pet,
+.pinnaa-workspace
+  .service-launchpad-item[aria-pressed="true"]
+  .service-launchpad-artwork-pet {
+  filter: none;
+  mix-blend-mode: screen;
+}

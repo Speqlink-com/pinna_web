@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PremiumIcon } from "./premium-icon";
 import {
   Ambulance,
   ArrowUpRight,
@@ -24,51 +25,59 @@ export const featuredServices = [
     name: "Hospitals & clinics",
     category: "Hospital / clinic",
     Icon: HeartPulse,
+    artwork: "healthcare",
     detail: "Consultations & treatment",
   },
   {
     name: "Pharmacies",
     category: "Pharmacy / chemist",
     Icon: Pill,
+    artwork: "pharmacy",
     detail: "Medicines & essentials",
   },
   {
     name: "Agrovets",
     category: "Agrovet",
     Icon: Leaf,
+    artwork: "agrovet",
     detail: "Farm & animal supplies",
   },
   {
     name: "Ambulances",
     category: "Ambulance service",
     Icon: Ambulance,
+    artwork: "ambulance",
     detail: "Transport & response",
   },
   {
     name: "Laboratories",
     category: "Laboratory",
     Icon: FlaskConical,
+    artwork: null,
     detail: "Tests & diagnostics",
   },
   {
     name: "Veterinary care",
     category: "Veterinary practice",
     Icon: PawPrint,
+    artwork: "veterinary",
     detail: "Care for your animals",
   },
   {
     name: "Home care",
     category: "Home care",
     Icon: House,
+    artwork: "homeCare",
     detail: "Support at home",
   },
   {
     name: "Specialists",
     category: "Independent consultant",
     Icon: Stethoscope,
+    artwork: "specialist",
     detail: "Expert consultations",
   },
-];
+] as const;
 
 export function ServiceLaunchpad({
   selected,
@@ -115,21 +124,31 @@ export function ServiceLaunchpad({
             </button>
           </header>
           <div className="service-launchpad-grid">
-            {featuredServices.map(({ name, category, Icon, detail }) => (
-              <button
-                type="button"
-                key={category}
-                className="service-launchpad-item"
-                onClick={() => onSelect(category)}
-                aria-pressed={selected === category}
-              >
-                <span className="service-launchpad-icon">
-                  <Icon size={30} strokeWidth={1.65} />
-                </span>
-                <strong>{name}</strong>
-                <span className="service-launchpad-detail">{detail}</span>
-              </button>
-            ))}
+            {featuredServices.map(
+              ({ name, category, Icon, detail, artwork }) => (
+                <button
+                  type="button"
+                  key={category}
+                  className="service-launchpad-item"
+                  onClick={() => onSelect(category)}
+                  aria-pressed={selected === category}
+                >
+                  <span className="service-launchpad-icon">
+                    {artwork ? (
+                      <PremiumIcon
+                        name={artwork}
+                        size={40}
+                        className={`service-launchpad-artwork${artwork === "veterinary" ? " service-launchpad-artwork-pet" : ""}`}
+                      />
+                    ) : (
+                      <Icon size={30} strokeWidth={1.65} />
+                    )}
+                  </span>
+                  <strong>{name}</strong>
+                  <span className="service-launchpad-detail">{detail}</span>
+                </button>
+              ),
+            )}
           </div>
           <footer>
             <MapPin size={16} />
