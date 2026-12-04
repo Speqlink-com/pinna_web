@@ -20,7 +20,6 @@ import {
   ChevronLeft,
   ChevronRight,
   HeartPulse,
-  LayoutGrid,
   Leaf,
   List,
   LoaderCircle,
@@ -36,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { LocationMap, type Point } from "./location-map";
+import { ServiceLaunchpad, featuredServices } from "./service-launchpad";
 import { SearchAssistant, ShareService } from "./discovery-tools";
 import { RequestComposer } from "./service-requests";
 import { useInsuranceCatalogue } from "./insurance-controls";
@@ -69,13 +69,6 @@ const defaults: Filters = {
   openNow: false,
   sort: "nearest",
 };
-const essentials = [
-  { name: "All services", category: "", Icon: LayoutGrid },
-  { name: "Hospitals", category: "Hospital / clinic", Icon: HeartPulse },
-  { name: "Pharmacies", category: "Pharmacy / chemist", Icon: Pill },
-  { name: "Agrovets", category: "Agrovet", Icon: Leaf },
-  { name: "Ambulance", category: "Ambulance service", Icon: Ambulance },
-];
 const distance = (p: Provider) =>
   p.distance == null
     ? "Set location for distance"
@@ -176,7 +169,9 @@ export function Discovery({
     [pending, setPending] = useState(""),
     [detailNotice, setDetailNotice] = useState(""),
     [comparison, setComparison] = useState(false),
-    [mobilePane, setMobilePane] = useState<"list" | "map">("list"),
+    [view, setView] = useState<"services" | "providers" | "map">(
+      savedOnly ? "providers" : "services",
+    ),
     [itemPage, setItemPage] = useState(0),
     [offeringQuery, setOfferingQuery] = useState("");
   const sequence = useRef(0),
@@ -205,6 +200,7 @@ export function Discovery({
       setApplied(next);
       setItemPage(0);
       if (next.radius && !origin) {
+        setProviders([]);
         setError(
           "Choose a point on the map or use your location before applying a distance filter.",
         );
@@ -240,6 +236,7 @@ export function Discovery({
         return;
       }
       setLoading(true);
+      setProviders([]);
       const params = new URLSearchParams({
         q: next.q,
         area: next.area,
@@ -292,7 +289,10 @@ export function Discovery({
     let alive = true;
     void api<{ provider: Provider }>(`directory/${requestedProvider}`)
       .then((r) => {
-        if (alive) setDetails(r.provider);
+        if (alive) {
+          setDetails(r.provider);
+          setView("providers");
+        }
       })
       .catch((e) => {
         if (alive) setError(e.message);
@@ -319,6 +319,8 @@ export function Discovery({
     }
   }
   function changeCategory(category: string) {
+    setView(view === "map" ? "map" : "providers");
+    setDetails(null);
     const next = { ...filters, category };
     setFilters(next);
     setModal(null);
@@ -407,20 +409,23 @@ export function Discovery({
   }
   function submit(e: FormEvent) {
     e.preventDefault();
+    setView(view === "map" && filters.category ? "map" : "providers");
     void load(filters, point);
   }
   const results = (
     savedOnly && preview
       ? providers.filter((p) => saved.includes(p.id))
       : providers
-  ).toSorted((a, b) =>
-    applied.sort === "price"
-      ? Math.min(...a.services.map((s) => s.price ?? Infinity)) -
-        Math.min(...b.services.map((s) => s.price ?? Infinity))
-      : applied.sort === "name"
-        ? a.name.localeCompare(b.name)
-        : (a.distance ?? Infinity) - (b.distance ?? Infinity),
-  );
+  )
+    .filter((p) => !applied.category || p.category === applied.category)
+    .toSorted((a, b) =>
+      applied.sort === "price"
+        ? Math.min(...a.services.map((s) => s.price ?? Infinity)) -
+          Math.min(...b.services.map((s) => s.price ?? Infinity))
+        : applied.sort === "name"
+          ? a.name.localeCompare(b.name)
+          : (a.distance ?? Infinity) - (b.distance ?? Infinity),
+    );
   const items = results.flatMap((p) =>
     p.services
       .filter(
@@ -434,6 +439,7 @@ export function Discovery({
       )
       .map((s) => ({ p, s })),
   );
+  const resultCount = comparison ? items.length : results.length;
   const count = [
     applied.insurance,
     applied.plan,
@@ -454,17 +460,15 @@ export function Discovery({
       <header className="discovery-heading">
         <div>
           <span className="desk-eyebrow">
-            {businessBuyer ? "BUSINESS NETWORK" : "FIND YOUR NEXT CONNECTION"}
+            {businessBuyer ? "BUSINESS NETWORK" : "PERSONAL WORKSPACE"}
           </span>
           <h1>
-            {savedOnly
-              ? "Your saved providers"
-              : "What do you need, and where?"}
+            {savedOnly ? "Your saved providers" : "What do you need today?"}
           </h1>
           <p>
             {businessBuyer
               ? "Find another business by service, distance, accepted insurance and price."
-              : "Hospitals, pharmacies, agrovets and more — compare distance, insurance and price before you travel."}
+              : "Find care and everyday essentials that fit your location, insurance and budget."}
           </p>
         </div>
         <div className="discovery-heading-actions">
@@ -541,28 +545,67 @@ export function Discovery({
           Search
         </button>
       </form>
-      <nav className="discovery-categories" aria-label="Service categories">
-        {essentials.map(({ name, category, Icon }) => (
-          <button
-            type="button"
-            key={name}
-            aria-pressed={filters.category === category}
-            onClick={() => changeCategory(category)}
-          >
-            <Icon size={23} strokeWidth={1.6} />
-            <span>{name}</span>
-          </button>
-        ))}
-        <button
-          className="all-categories"
-          type="button"
-          onClick={() => setModal("categories")}
-          aria-label="View all service categories"
+      <div className="discovery-workspace-tabs">
+        <nav
+          className="discovery-tablist"
+          role="tablist"
+          aria-label="Discovery views"
+          onKeyDown={(e) => {
+            const tabs = ["services", "providers", "map"] as const;
+            const index = tabs.indexOf(view);
+            const next =
+              e.key === "ArrowRight"
+                ? (index + 1) % 3
+                : e.key === "ArrowLeft"
+                  ? (index + 2) % 3
+                  : e.key === "Home"
+                    ? 0
+                    : e.key === "End"
+                      ? 2
+                      : -1;
+            if (next < 0) return;
+            e.preventDefault();
+            setView(tabs[next]);
+            document.getElementById(`discovery-tab-${tabs[next]}`)?.focus();
+          }}
         >
-          <ChevronDown size={21} />
-          <span>More services</span>
-        </button>
-      </nav>
+          {(
+            [
+              ["services", "Services", HeartPulse],
+              ["providers", "Providers", Building2],
+              ["map", "Map", MapIcon],
+            ] as const
+          ).map(([key, label, Icon]) => (
+            <button
+              type="button"
+              key={key}
+              id={`discovery-tab-${key}`}
+              role="tab"
+              aria-selected={view === key}
+              aria-controls={`discovery-panel-${key}`}
+              tabIndex={view === key ? 0 : -1}
+              onClick={() => setView(key)}
+            >
+              <Icon size={18} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        {applied.category && view !== "services" && (
+          <span className="discovery-selected-service">
+            <ServiceIcon category={applied.category} size={16} />
+            {featuredServices.find((s) => s.category === applied.category)
+              ?.name ?? applied.category}
+            <button
+              type="button"
+              aria-label="Change selected service"
+              onClick={() => setView("services")}
+            >
+              <ChevronDown size={15} />
+            </button>
+          </span>
+        )}
+      </div>
       {error && (
         <div className="discovery-notice" role="alert">
           <span>{error}</span>
@@ -589,321 +632,370 @@ export function Discovery({
             : "Updating your connection…"}
         </div>
       )}
-      <div className="discovery-body" data-mobile-pane={mobilePane}>
-        <section
-          className="discovery-results"
-          aria-label="Matching providers and services"
+      {view === "services" || (view === "map" && !applied.category) ? (
+        <ServiceLaunchpad
+          selected={applied.category}
+          onSelect={changeCategory}
+          onViewAll={() => setModal("categories")}
+          map={view === "map"}
+          preview={preview}
+          businessBuyer={businessBuyer}
+        />
+      ) : (
+        <div
+          className="discovery-body"
+          data-view={view}
+          role="tabpanel"
+          id={`discovery-panel-${view}`}
+          aria-labelledby={`discovery-tab-${view}`}
+          tabIndex={0}
         >
-          <header className="discovery-results-header">
-            <div>
-              <strong>
-                {loading
-                  ? "Finding matches…"
-                  : `${comparison ? items.length : results.length} ${comparison ? "services" : "providers"}`}
-              </strong>
-              <span>
-                {preview
-                  ? "Sample directory"
-                  : point
-                    ? "Chosen search area"
-                    : applied.area || applied.county || "Across Kenya"}
-              </span>
-            </div>
-            <label>
-              <ArrowDownUp size={15} />
-              <span className="sr-only">Sort results</span>
-              <select
-                aria-label="Sort results"
-                value={filters.sort}
-                onChange={(e) => {
-                  const next = { ...filters, sort: e.target.value };
-                  setFilters(next);
-                  void load(next, point);
-                }}
-              >
-                <option value="nearest">Nearest first</option>
-                <option value="price">Lowest price</option>
-                <option value="name">Name A–Z</option>
-              </select>
-            </label>
-          </header>
-          <div className="discovery-view-controls">
-            <div role="group" aria-label="Results view">
-              <button
-                aria-pressed={!comparison}
-                onClick={() => setComparison(false)}
-              >
-                <Building2 size={15} /> Providers
-              </button>
-              <button
-                aria-pressed={comparison}
-                onClick={() => {
-                  setComparison(true);
-                  setItemPage(0);
-                }}
-              >
-                <List size={16} /> Services & prices
-              </button>
-            </div>
-            <button
-              type="button"
-              className="discovery-mobile-switch"
-              onClick={() => setMobilePane("map")}
+          {view === "providers" && (
+            <section
+              className="discovery-results"
+              aria-label="Matching providers and services"
             >
-              <MapIcon size={16} /> Map
-            </button>
-          </div>
-          <div
-            className="discovery-result-scroll"
-            tabIndex={0}
-            aria-label="Scroll search results"
-            aria-busy={loading}
-          >
-            {loading ? (
-              <div className="discovery-empty" role="status">
-                <LoaderCircle className="spin" size={26} />
-                <h2>Finding your matches</h2>
-                <p>Checking published services, locations and prices.</p>
-              </div>
-            ) : !(comparison ? items.length : results.length) ? (
-              <div className="discovery-empty">
-                <Search size={28} />
-                <h2>
-                  {savedOnly
-                    ? "Your shortlist starts here"
-                    : "No matches in this search"}
-                </h2>
-                <p>
-                  {savedOnly
-                    ? "Save a provider when you find a useful match."
-                    : "Try another service, increase the distance or remove an insurance or price filter."}
-                </p>
-                <button
-                  className="desk-button"
-                  onClick={() => {
-                    setFilters(defaults);
-                    void load(defaults, point);
-                  }}
-                >
-                  Reset filters
-                </button>
-              </div>
-            ) : comparison ? (
-              <>
-                {items
-                  .slice(itemPage * 30, (itemPage + 1) * 30)
-                  .map(({ p, s }) => (
-                    <article
-                      className="discovery-offering"
-                      key={`${p.id}:${s.id ?? s.name}`}
+              <div className="discovery-results-toolbar">
+                <header className="discovery-results-header">
+                  <div>
+                    <strong>
+                      {loading
+                        ? "Finding matches…"
+                        : `${resultCount} ${comparison ? (resultCount === 1 ? "service" : "services") : resultCount === 1 ? "provider" : "providers"}`}
+                    </strong>
+                    <span>
+                      {preview
+                        ? "Sample directory"
+                        : point
+                          ? "Chosen search area"
+                          : applied.area || applied.county || "Across Kenya"}
+                    </span>
+                  </div>
+                  <label>
+                    <ArrowDownUp size={15} />
+                    <span className="sr-only">Sort results</span>
+                    <select
+                      aria-label="Sort results"
+                      value={filters.sort}
+                      onChange={(e) => {
+                        const next = { ...filters, sort: e.target.value };
+                        setFilters(next);
+                        void load(next, point);
+                      }}
                     >
-                      <div>
-                        <span className="desk-eyebrow">
-                          {s.kind === "product" ? "PRODUCT" : "SERVICE"}
-                        </span>
-                        <h2>
-                          <button
-                            onClick={() => {
-                              setDetails(p);
-                              setOfferingQuery(s.name);
-                            }}
-                          >
-                            {s.name}
-                          </button>
-                        </h2>
+                      <option value="nearest">Nearest first</option>
+                      <option value="price">Lowest price</option>
+                      <option value="name">Name A–Z</option>
+                    </select>
+                  </label>
+                </header>
+                <div className="discovery-view-controls">
+                  <div role="group" aria-label="Results view">
+                    <button
+                      aria-pressed={!comparison}
+                      onClick={() => setComparison(false)}
+                    >
+                      <Building2 size={15} /> Providers
+                    </button>
+                    <button
+                      aria-pressed={comparison}
+                      onClick={() => {
+                        setComparison(true);
+                        setItemPage(0);
+                      }}
+                    >
+                      <List size={16} /> Services & prices
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div
+                className="discovery-result-scroll"
+                tabIndex={0}
+                aria-label="Scroll search results"
+                aria-busy={loading}
+              >
+                {loading ? (
+                  <div className="discovery-empty" role="status">
+                    <LoaderCircle className="spin" size={26} />
+                    <h2>Finding your matches</h2>
+                    <p>Checking published services, locations and prices.</p>
+                  </div>
+                ) : !(comparison ? items.length : results.length) ? (
+                  <div className="discovery-empty">
+                    <Search size={28} />
+                    <h2>
+                      {savedOnly
+                        ? "Your shortlist starts here"
+                        : "No matches in this search"}
+                    </h2>
+                    <p>
+                      {savedOnly
+                        ? "Save a provider when you find a useful match."
+                        : "Try another service, increase the distance or remove an insurance or price filter."}
+                    </p>
+                    <button
+                      className="desk-button"
+                      onClick={() => {
+                        setFilters(defaults);
+                        void load(defaults, point);
+                      }}
+                    >
+                      Reset filters
+                    </button>
+                  </div>
+                ) : comparison ? (
+                  <>
+                    {items
+                      .slice(itemPage * 30, (itemPage + 1) * 30)
+                      .map(({ p, s }) => (
+                        <article
+                          className="discovery-offering"
+                          key={`${p.id}:${s.id ?? s.name}`}
+                        >
+                          <div>
+                            <span className="desk-eyebrow">
+                              {s.kind === "product" ? "PRODUCT" : "SERVICE"}
+                            </span>
+                            <h2>
+                              <button
+                                onClick={() => {
+                                  setDetails(p);
+                                  setOfferingQuery(s.name);
+                                }}
+                              >
+                                {s.name}
+                              </button>
+                            </h2>
+                            <button
+                              className="discovery-provider-link"
+                              onClick={() => {
+                                setDetails(p);
+                                setOfferingQuery("");
+                              }}
+                            >
+                              {p.name} <ArrowUpRight size={14} />
+                            </button>
+                            <p>
+                              {distance(p)} ·{" "}
+                              {p.insurance.join(", ") || "Ask about insurance"}
+                            </p>
+                          </div>
+                          <strong>{money(s)}</strong>
+                          <div className="discovery-offering-actions">
+                            {s.id && (
+                              <button
+                                className="text-link"
+                                disabled={!!pending}
+                                onClick={() =>
+                                  void run(`service:${s.id}`, async () => {
+                                    if (!preview)
+                                      await api("bookmarks", {
+                                        portfolioId: p.id,
+                                        offeringId: s.id,
+                                        save: true,
+                                      });
+                                    notify(
+                                      preview
+                                        ? "Saved in this preview."
+                                        : "Service bookmarked.",
+                                    );
+                                  })
+                                }
+                              >
+                                <Bookmark size={14} /> Save service
+                              </button>
+                            )}
+                            <ShareService
+                              portfolioId={p.id}
+                              offeringId={s.id}
+                            />
+                          </div>
+                        </article>
+                      ))}
+                    {items.length > 30 && (
+                      <div className="discovery-pagination">
                         <button
-                          className="discovery-provider-link"
+                          className="desk-button"
+                          disabled={itemPage === 0}
+                          onClick={() => setItemPage((n) => n - 1)}
+                        >
+                          <ChevronLeft size={16} /> Previous
+                        </button>
+                        <span>
+                          {itemPage + 1} / {Math.ceil(items.length / 30)}
+                        </span>
+                        <button
+                          className="desk-button"
+                          disabled={(itemPage + 1) * 30 >= items.length}
+                          onClick={() => setItemPage((n) => n + 1)}
+                        >
+                          Next <ChevronRight size={16} />
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  results.map((p) => (
+                    <article
+                      className={`discovery-provider ${details?.id === p.id ? "is-selected" : ""}`}
+                      key={p.id}
+                    >
+                      <div className="discovery-provider-top">
+                        <span className="discovery-provider-symbol">
+                          <ServiceIcon category={p.category} />
+                        </span>
+                        <span>{p.category}</span>
+                        <button
+                          className="icon-button"
+                          aria-label={`${saved.includes(p.id) ? "Unsave" : "Save"} ${p.name}`}
+                          aria-pressed={saved.includes(p.id)}
+                          disabled={!!pending}
+                          onClick={() => void saveProvider(p)}
+                        >
+                          <Bookmark
+                            size={18}
+                            fill={
+                              saved.includes(p.id) ? "currentColor" : "none"
+                            }
+                          />
+                        </button>
+                      </div>
+                      <h2>
+                        <button
                           onClick={() => {
                             setDetails(p);
                             setOfferingQuery("");
                           }}
                         >
-                          {p.name} <ArrowUpRight size={14} />
+                          {p.name}
+                          <ArrowUpRight size={17} />
                         </button>
-                        <p>
-                          {distance(p)} ·{" "}
-                          {p.insurance.join(", ") || "Ask about insurance"}
+                      </h2>
+                      <p className="discovery-provider-location">
+                        <MapPin size={14} />
+                        {p.county} <span>·</span> {distance(p)}
+                      </p>
+                      {p.description && (
+                        <p className="discovery-provider-description">
+                          {p.description}
                         </p>
-                      </div>
-                      <strong>{money(s)}</strong>
-                      <div className="discovery-offering-actions">
-                        {s.id && (
-                          <button
-                            className="text-link"
-                            disabled={!!pending}
-                            onClick={() =>
-                              void run(`service:${s.id}`, async () => {
-                                if (!preview)
-                                  await api("bookmarks", {
-                                    portfolioId: p.id,
-                                    offeringId: s.id,
-                                    save: true,
-                                  });
-                                notify(
-                                  preview
-                                    ? "Saved in this preview."
-                                    : "Service bookmarked.",
-                                );
-                              })
-                            }
-                          >
-                            <Bookmark size={14} /> Save service
-                          </button>
+                      )}
+                      <div className="discovery-provider-tags">
+                        {p.insurance.slice(0, 3).map((i) => (
+                          <span key={i}>{i}</span>
+                        ))}
+                        {!p.insurance.length && (
+                          <span>Self-pay / ask provider</span>
                         )}
-                        <ShareService portfolioId={p.id} offeringId={s.id} />
+                      </div>
+                      <div className="discovery-provider-bottom">
+                        <div>
+                          <span>{availabilityLabel(p).label}</span>
+                          <strong>
+                            {p.services.some((s) => s.price != null)
+                              ? `From KES ${Math.min(...p.services.map((s) => s.price ?? Infinity)).toLocaleString("en-KE")}`
+                              : "Ask for a quote"}
+                          </strong>
+                        </div>
+                        <div className="discovery-card-actions">
+                          <button
+                            className="desk-button"
+                            onClick={() => {
+                              setDetails(p);
+                              setOfferingQuery("");
+                            }}
+                          >
+                            View details <ArrowUpRight size={15} />
+                          </button>
+                          <button
+                            className="desk-button"
+                            disabled={!!pending}
+                            onClick={() => void connect(p)}
+                          >
+                            <MessageCircle size={17} /> Message
+                          </button>
+                        </div>
                       </div>
                     </article>
-                  ))}
-                {items.length > 30 && (
-                  <div className="discovery-pagination">
-                    <button
-                      className="desk-button"
-                      disabled={itemPage === 0}
-                      onClick={() => setItemPage((n) => n - 1)}
-                    >
-                      <ChevronLeft size={16} /> Previous
-                    </button>
-                    <span>
-                      {itemPage + 1} / {Math.ceil(items.length / 30)}
-                    </span>
-                    <button
-                      className="desk-button"
-                      disabled={(itemPage + 1) * 30 >= items.length}
-                      onClick={() => setItemPage((n) => n + 1)}
-                    >
-                      Next <ChevronRight size={16} />
-                    </button>
-                  </div>
+                  ))
                 )}
-              </>
-            ) : (
-              results.map((p) => (
-                <article
-                  className={`discovery-provider ${details?.id === p.id ? "is-selected" : ""}`}
-                  key={p.id}
-                >
-                  <div className="discovery-provider-top">
-                    <span className="discovery-provider-symbol">
-                      <ServiceIcon category={p.category} />
-                    </span>
-                    <span>{p.category}</span>
-                    <button
-                      className="icon-button"
-                      aria-label={`${saved.includes(p.id) ? "Unsave" : "Save"} ${p.name}`}
-                      aria-pressed={saved.includes(p.id)}
-                      disabled={!!pending}
-                      onClick={() => void saveProvider(p)}
-                    >
-                      <Bookmark
-                        size={18}
-                        fill={saved.includes(p.id) ? "currentColor" : "none"}
-                      />
-                    </button>
-                  </div>
-                  <h2>
-                    <button
-                      onClick={() => {
-                        setDetails(p);
-                        setOfferingQuery("");
-                      }}
-                    >
-                      {p.name}
-                      <ArrowUpRight size={17} />
-                    </button>
-                  </h2>
-                  <p className="discovery-provider-location">
-                    <MapPin size={14} />
-                    {p.county} <span>·</span> {distance(p)}
-                  </p>
-                  {p.description && (
-                    <p className="discovery-provider-description">
-                      {p.description}
-                    </p>
-                  )}
-                  <div className="discovery-provider-tags">
-                    {p.insurance.slice(0, 3).map((i) => (
-                      <span key={i}>{i}</span>
-                    ))}
-                    {!p.insurance.length && (
-                      <span>Self-pay / ask provider</span>
-                    )}
-                  </div>
-                  <div className="discovery-provider-bottom">
-                    <div>
-                      <span>{availabilityLabel(p).label}</span>
-                      <strong>
-                        {p.services.some((s) => s.price != null)
-                          ? `From KES ${Math.min(...p.services.map((s) => s.price ?? Infinity)).toLocaleString("en-KE")}`
-                          : "Ask for a quote"}
-                      </strong>
-                    </div>
-                    <button
-                      className="desk-button"
-                      disabled={!!pending}
-                      onClick={() => void connect(p)}
-                    >
-                      <MessageCircle size={17} /> Message
-                    </button>
-                  </div>
-                </article>
-              ))
-            )}
-          </div>
-          <footer className="discovery-results-note">
-            <ShieldCheck size={15} />
-            <span>
-              Provider-listed prices and insurance. Confirm your exact plan and
-              final charge.
-            </span>
-          </footer>
-        </section>
-        <section className="discovery-map-panel" aria-label="Map workspace">
-          <div className="discovery-map-heading">
-            <div>
-              <span className="map-status-dot" />
-              <strong>
-                {point ? "Your search area" : "Explore the provider network"}
-              </strong>
-            </div>
-            <button
-              className="discovery-mobile-switch desk-button"
-              onClick={() => setMobilePane("list")}
-            >
-              <List size={16} /> Results
-            </button>
-            {point && (
-              <button className="text-link" onClick={clearLocation}>
-                Clear location
-              </button>
-            )}
-          </div>
-          <LocationMap
-            providers={results}
-            point={point}
-            onProvider={(p) => {
-              setDetails(p);
-              setOfferingQuery("");
-            }}
-            onSearchArea={choosePoint}
-            selectedProviderId={details?.id}
-          />
-          {applied.category === "Ambulance service" && !preview && (
-            <Link
-              className="discovery-fleet-link"
-              href="/dashboard/ambulances?view=request"
-            >
-              <Ambulance size={20} />
-              <div>
-                <strong>Looking for a nearby ambulance?</strong>
-                <span>
-                  View operator-shared positions and request a response.
-                </span>
               </div>
-              <ArrowUpRight size={19} />
-            </Link>
+              <footer className="discovery-results-note">
+                <ShieldCheck size={15} />
+                <span>
+                  Provider-listed prices and insurance. Confirm your exact plan
+                  and final charge.
+                </span>
+              </footer>
+            </section>
           )}
-        </section>
-      </div>
+          {view === "map" && (
+            <section className="discovery-map-panel" aria-label="Map workspace">
+              <div className="discovery-map-heading">
+                <div>
+                  <span className="map-status-dot" />
+                  <strong>
+                    {`${featuredServices.find((s) => s.category === applied.category)?.name ?? applied.category} · ${loading ? "Finding matches…" : `${results.length} ${results.length === 1 ? "provider" : "providers"}`}`}
+                  </strong>
+                </div>
+                <button
+                  className="desk-button"
+                  onClick={() => setView("providers")}
+                >
+                  <List size={16} /> View providers
+                </button>
+                {point && (
+                  <button className="text-link" onClick={clearLocation}>
+                    Clear location
+                  </button>
+                )}
+              </div>
+              <LocationMap
+                providers={loading ? [] : results}
+                point={point}
+                onProvider={(p) => {
+                  setDetails(p);
+                  setOfferingQuery("");
+                }}
+                onSearchArea={choosePoint}
+                selectedProviderId={details?.id}
+              />
+              {!loading && !results.length && (
+                <div className="discovery-map-empty" role="status">
+                  <Search size={23} />
+                  <strong>No matching providers in this search</strong>
+                  <p>
+                    Try a different area or adjust your price and insurance
+                    filters.
+                  </p>
+                  <button
+                    className="desk-button"
+                    onClick={() => setModal("filters")}
+                  >
+                    Adjust filters
+                  </button>
+                </div>
+              )}
+              {applied.category === "Ambulance service" && !preview && (
+                <Link
+                  className="discovery-fleet-link"
+                  href="/dashboard/ambulances?view=request"
+                >
+                  <Ambulance size={20} />
+                  <div>
+                    <strong>Looking for a nearby ambulance?</strong>
+                    <span>
+                      View operator-shared positions and request a response.
+                    </span>
+                  </div>
+                  <ArrowUpRight size={19} />
+                </Link>
+              )}
+            </section>
+          )}
+        </div>
+      )}
       {modal === "categories" && (
         <DiscoveryDialog
           title="Choose a service"
@@ -946,6 +1038,7 @@ export function Discovery({
               setLoading(false);
               setItemPage(0);
               setModal(null);
+              setView("providers");
             }}
           />
         </DiscoveryDialog>
@@ -960,6 +1053,7 @@ export function Discovery({
             onSubmit={(e) => {
               e.preventDefault();
               setModal(null);
+              setView(view === "map" && filters.category ? "map" : "providers");
               void load(filters, point);
             }}
           >

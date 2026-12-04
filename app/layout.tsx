@@ -5,6 +5,7 @@ import "./premium.css";
 import "./system.css";
 import "./provider-controls.css";
 import "./workspace-desktop.css";
+import "./discovery-services.css";
 const inter = localFont({
   src: [
     {
