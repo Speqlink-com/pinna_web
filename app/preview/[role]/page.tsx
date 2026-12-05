@@ -24,6 +24,8 @@ export default async function PreviewPage({
         ? ["overview", "portfolios", "messages", "settings"]
         : ["overview", "applications", "team", "settings"];
   allowed.push("community");
+  if (role === "business") allowed.push("network");
+  if (role === "customer") allowed.push("referrals");
   if (!allowed.includes(section)) notFound();
   return (
     <Dashboard

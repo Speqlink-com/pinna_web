@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import { ActionFeedback } from "./action-feedback";
 import type { User } from "@/lib/types";
@@ -374,6 +375,21 @@ export function ServiceRequests({ user }: { user: User }) {
                 {r.location_name} · {r.customer_name}
               </p>
               <p className="request-note">{r.request_note}</p>
+              {user.role === "BUSINESS" &&
+                !customer &&
+                [
+                  "ACCEPTED",
+                  "IN_PROGRESS",
+                  "AWAITING_CUSTOMER",
+                  "COMPLETED",
+                ].includes(r.state) && (
+                  <Link
+                    className="button secondary"
+                    href={`/dashboard/network?sourceRequest=${r.id}&location=${r.portfolio_id}`}
+                  >
+                    Refer with customer consent
+                  </Link>
+                )}
               {r.starts_at && (
                 <div className="notice">
                   <strong>Appointment · {label(r.appointment_state)}</strong>

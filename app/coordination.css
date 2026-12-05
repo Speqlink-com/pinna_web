@@ -1,0 +1,418 @@
+.pinnaa-workspace .workspace-main:has(.coordination-workspace) {
+  padding: 0;
+}
+.coordination-workspace {
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 28px;
+  color: #18343b;
+  min-width: 0;
+}
+.coordination-hero {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  background: linear-gradient(115deg, #07505c, #047b90);
+  color: #fff;
+  padding: 28px;
+  border-radius: 20px;
+  margin-bottom: 24px;
+}
+.coordination-hero-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: #ffffff1a;
+  border: 1px solid #ffffff40;
+}
+.coordination-hero > div:nth-child(2) {
+  flex: 1;
+}
+.coordination-hero h1 {
+  font-size: 28px;
+  letter-spacing: -0.8px;
+  margin: 6px 0 9px;
+  color: #fff;
+}
+.coordination-hero p {
+  margin: 0;
+  max-width: 670px;
+  color: #e2f1f4;
+  line-height: 1.6;
+  font-size: 15px;
+}
+.coordination-hero .eyebrow {
+  color: #c4e6ec;
+}
+.coordination-hero > .button.primary {
+  color: #07505c;
+  background: #fff;
+  border-color: #fff;
+  flex-shrink: 0;
+}
+.coordination-toolbar {
+  display: flex;
+  align-items: end;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 22px 0;
+}
+.coordination-toolbar > label {
+  min-width: 230px;
+  flex: 1;
+  max-width: 350px;
+}
+.coordination-workspace label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.coordination-workspace input:not([type="checkbox"]),
+.coordination-workspace textarea,
+.coordination-workspace select,
+.coordination-dialog textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 12px;
+  font: inherit;
+  color: #18343b;
+  background: #fff;
+  border: 1px solid #b9ced3;
+  border-radius: 9px;
+}
+.coordination-workspace textarea {
+  resize: vertical;
+}
+.coordination-workspace :focus-visible,
+.coordination-dialog :focus-visible {
+  outline: 3px solid #047b90;
+  outline-offset: 3px;
+}
+.coordination-toolbar nav {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 4px;
+  background: #e7eff1;
+  border-radius: 12px;
+}
+.coordination-toolbar nav button {
+  padding: 11px 15px;
+  border: 0;
+  background: transparent;
+  color: #36555e;
+  border-radius: 9px;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.coordination-toolbar nav button.active {
+  background: #fff;
+  color: #047b90;
+  box-shadow: 0 2px 6px #13313c12;
+}
+.coordination-panel {
+  min-width: 0;
+  border: 1px solid #d4e1e4;
+  background: #fff;
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.coordination-panel h2 {
+  margin: 0 0 10px;
+  font-size: 21px;
+  letter-spacing: -0.4px;
+}
+.coordination-panel p {
+  line-height: 1.65;
+  color: #47616a;
+  font-size: 15px;
+}
+.coordination-section-heading {
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  align-items: start;
+  margin-bottom: 18px;
+}
+.coordination-section-heading p {
+  margin: 0;
+}
+.coordination-search {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  margin: 24px 0;
+}
+.coordination-search label {
+  flex: 1;
+}
+.coordination-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 18px;
+  max-height: 58vh;
+  overflow: auto;
+  padding: 3px;
+}
+.coordination-cards article {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 10px;
+  padding: 22px;
+  border: 1px solid #dae5e8;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #fff, #f6fafb);
+}
+.coordination-cards article h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.coordination-cards article p {
+  margin: 0 0 4px;
+}
+.coordination-category {
+  color: #04697b;
+  background: #e7f3f5;
+  border: 1px solid #cce4e9;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 7px;
+  display: inline-flex;
+  text-transform: capitalize;
+}
+.coordination-cards article > .button,
+.coordination-cards article > .button-row {
+  margin-top: auto;
+}
+.coordination-workspace small {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #566f77;
+}
+.coordination-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 36px 16px;
+  color: #047b90;
+}
+.coordination-empty h2,
+.coordination-empty h3,
+.coordination-empty p {
+  margin: 0;
+}
+.coordination-referrals {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.4fr);
+  gap: 20px;
+  align-items: start;
+}
+.coordination-list,
+.coordination-detail {
+  max-height: calc(100dvh - 370px);
+  min-height: 320px;
+  overflow: auto;
+}
+.coordination-referral-row {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 17px;
+  margin: 10px 0;
+  border: 1px solid #d8e3e6;
+  background: #fff;
+  border-radius: 11px;
+  cursor: pointer;
+  color: #193d47;
+  font: inherit;
+}
+.coordination-referral-row.selected {
+  background: #edf7f8;
+  border-color: #047b90;
+  box-shadow: inset 3px 0 #047b90;
+}
+.coordination-referral-row > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: #497078;
+}
+.coordination-detail > h2 {
+  margin: 15px 0;
+}
+.coordination-route {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  background: #f0f6f7;
+  border-radius: 12px;
+  padding: 18px;
+  margin: 16px 0;
+}
+.coordination-route > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.coordination-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.coordination-consent {
+  border: 1px solid #9ecbd3;
+  padding: 18px;
+  border-radius: 12px;
+  background: #f2fafb;
+  margin: 20px 0;
+}
+.coordination-workspace .coordination-check {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  margin: 20px 0;
+  line-height: 1.6;
+}
+.coordination-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #047b90;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.coordination-timeline {
+  list-style: none;
+  padding: 0 0 0 12px;
+  border-left: 2px solid #cce1e6;
+  margin: 20px 0;
+}
+.coordination-timeline li {
+  display: grid;
+  gap: 5px;
+  padding: 0 0 20px 8px;
+  text-transform: capitalize;
+  font-size: 14px;
+}
+.coordination-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.coordination-workspace fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.coordination-dialog {
+  border: 1px solid #c8dce0;
+  border-radius: 18px;
+  padding: 28px;
+  width: min(540px, calc(100% - 32px));
+  color: #18343b;
+  box-shadow: 0 24px 80px #102e3b40;
+  max-height: 85dvh;
+  overflow: auto;
+}
+.coordination-dialog::backdrop {
+  background: #102e3b80;
+}
+.coordination-dialog h2 {
+  margin: 0 0 14px;
+  font-size: 23px;
+}
+.coordination-dialog p {
+  line-height: 1.6;
+}
+.coordination-dialog label {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0;
+  font-weight: 600;
+}
+.coordination-workspace .button-row,
+.coordination-dialog .button-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+@media (max-width: 1000px) {
+  .coordination-hero {
+    flex-wrap: wrap;
+  }
+  .coordination-hero > .button.primary {
+    margin-left: 78px;
+  }
+  .coordination-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .coordination-referrals {
+    grid-template-columns: 1fr;
+  }
+  .coordination-list,
+  .coordination-detail {
+    max-height: 60vh;
+  }
+}
+@media (max-width: 600px) {
+  .coordination-workspace {
+    padding: 16px;
+  }
+  .coordination-hero {
+    padding: 22px;
+    gap: 14px;
+  }
+  .coordination-hero-icon {
+    display: none;
+  }
+  .coordination-hero h1 {
+    font-size: 25px;
+  }
+  .coordination-hero > .button.primary {
+    margin-left: 0;
+  }
+  .coordination-panel {
+    padding: 18px;
+  }
+  .coordination-toolbar {
+    gap: 12px;
+  }
+  .coordination-toolbar > label {
+    max-width: none;
+    width: 100%;
+  }
+  .coordination-toolbar nav {
+    width: 100%;
+  }
+  .coordination-search,
+  .coordination-section-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .coordination-referrals {
+    gap: 0;
+  }
+  .coordination-route {
+    gap: 10px;
+    padding: 12px;
+  }
+}

@@ -75,7 +75,7 @@ export async function api<T>(
   }
   if (
     body !== undefined &&
-    /^(conversations|notifications|community)/.test(path)
+    /^(conversations|notifications|community|coordination)/.test(path)
   )
     window.dispatchEvent(new Event("pinna:inbox-changed"));
   return data;

@@ -1,6 +1,6 @@
 # BT parity implementation progress — 5 December 2026
 
-This release implements the discovery/onboarding and inbox foundations plus the moderated Community discussion increment from [the audit](BT_PARITY_AUDIT_2026-12-05.md). The complete BT backlog is not closed by this release.
+This release implements the discovery/onboarding and inbox foundations plus moderated Community discussions and provider coordination from [the audit](BT_PARITY_AUDIT_2026-12-05.md). The complete BT backlog is not closed by this release.
 
 ## Implemented in web and API
 
@@ -17,10 +17,16 @@ Deploy backend migration `0008_discovery_community` and its runtime grants befor
 
 Reference geography contains electoral facts from the 2022 IEBC snapshot; it does not promise current automatic administrative ward matching. Existing map pins and reverse address lookup remain available alongside manual reference selection. Structured filters deliberately exclude legacy locations without the selected recorded area; those providers can still appear through their existing area text and map coordinates until completed.
 
+## Provider coordination increment
+
+Implemented F14's reciprocal provider network and F15's customer-confirmed service-referral workflow in web and API. Business owners manage location-to-location invitations; Requests-scoped staff can coordinate referrals. Customers explicitly confirm the destination, offering/price snapshot and exact note before a destination service request is created. Provider progress and appointment confirmation use the existing Requests & appointments module. Source and destination cannot open each other's private cases. Network revocation stops new referrals and pending suggestions while preserving customer-confirmed requests. This does not add clinical-document transfer or automatic Calendar sync.
+
+Backend migration `0009_provider_coordination` must be deployed before this web increment. Full module rules and limits are in [provider coordination](../../pinna_infra/docs/PROVIDER_COORDINATION.md).
+
 ## Still on the audit register
 
 - C08–C10 and C12–C16: professional credentials/rooms/cases, donation exchange/attachments, events and aggregate insights. These are not represented as active production features.
-- Provider network/referral workflow, further branch/organisation modelling, expanded professional/team permissions, appointment Calendar/push, medicine/prescription workflows and full EMS facility handoff.
+- Further branch/organisation modelling, expanded professional/team permissions, appointment Calendar/push, medicine/prescription workflows and full EMS facility handoff. F14/F15 coordination is implemented as described above; the broader increment 4 remains open.
 - Structured personal health/family/cycle/ANC modules, concern/intelligence reporting, performance/export, billing/payments, broad preferences/help and PWA work.
 - A current administrative-subcounty source/crosswalk and comprehensive location-to-ward boundary matching; those must not be fabricated from electoral constituency names.
 - Production medical-document scanning remains an independent operator integration. This release does not bypass fail-closed document-sharing checks or enable AI search without its configured key.

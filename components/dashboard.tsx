@@ -1,6 +1,7 @@
 "use client";
 import { categoryLabel } from "@/lib/service-categories";
 import { CommunityWorkspace } from "./community-workspace";
+import { CoordinationWorkspace } from "./coordination-workspace";
 import { Discovery } from "./discovery-workspace";
 import { AmbulanceRoute } from "./business-service-gate";
 import { ProviderTeam } from "./provider-team";
@@ -219,6 +220,7 @@ export function Dashboard({
             icon: FileCheck2,
           },
           { key: "messages", label: "Messages", icon: MessagesSquare },
+          { key: "network", label: "Network & referrals", icon: Users },
           ...(data.serviceAccess?.inventory
             ? [{ key: "inventory", label: "Inventory", icon: Building2 }]
             : []),
@@ -245,6 +247,7 @@ export function Dashboard({
           },
           { key: "updates", label: "Updates", icon: Clock },
           { key: "messages", label: "Messages", icon: MessagesSquare },
+          { key: "referrals", label: "My referrals", icon: Users },
         ];
   if (!isAdmin)
     navigation.splice(
@@ -254,6 +257,8 @@ export function Dashboard({
     );
   const titles: Record<string, string> = {
     community: "Community",
+    network: "Network & referrals",
+    referrals: "My referrals",
     overview: isAdmin
       ? "Platform overview"
       : isBusiness
@@ -573,6 +578,8 @@ export function Dashboard({
             <>
               {section === "community" ? (
                 <CommunityWorkspace user={user} preview={preview} />
+              ) : ["network", "referrals"].includes(section) && !isAdmin ? (
+                <CoordinationWorkspace user={user} preview={preview} />
               ) : !preview && section === "ambulances" ? (
                 <AmbulanceRoute user={user} access={data.serviceAccess} />
               ) : !preview && section === "inventory" && isBusiness ? (

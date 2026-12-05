@@ -8,6 +8,7 @@ import "./workspace-desktop.css";
 import "./discovery-services.css";
 import "./workspace-brand.css";
 import "./community.css";
+import "./coordination.css";
 const inter = localFont({
   src: [
     {
