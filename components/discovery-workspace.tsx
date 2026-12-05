@@ -1,4 +1,6 @@
 "use client";
+import { KenyaLocationFields } from "./kenya-location-fields";
+import { categoryLabel } from "@/lib/service-categories";
 import {
   useCallback,
   useEffect,
@@ -46,6 +48,11 @@ import { reversePlace } from "@/lib/places";
 import { portfolioTypes, type Provider } from "@/lib/types";
 
 type Filters = {
+  countyCode?: string;
+  constituencyCode?: string;
+  wardCode?: string;
+  subcounty?: string;
+  laboratoryDomain?: string;
   q: string;
   area: string;
   county: string;
@@ -241,6 +248,15 @@ export function Discovery({
         q: next.q,
         area: next.area,
         county: next.county,
+        ...(next.countyCode ? { countyCode: next.countyCode } : {}),
+        ...(next.constituencyCode
+          ? { constituencyCode: next.constituencyCode }
+          : {}),
+        ...(next.wardCode ? { wardCode: next.wardCode } : {}),
+        ...(next.subcounty ? { subcounty: next.subcounty } : {}),
+        ...(next.laboratoryDomain
+          ? { laboratoryDomain: next.laboratoryDomain }
+          : {}),
         category: next.category,
         insurance: next.insurance,
         ...(next.plan ? { plan: next.plan } : {}),
@@ -329,7 +345,15 @@ export function Discovery({
   function choosePoint(origin: Point) {
     locationSequence.current++;
     setPoint(origin);
-    const next = { ...filters, area: "", county: "" };
+    const next = {
+      ...filters,
+      area: "",
+      county: "",
+      countyCode: "",
+      constituencyCode: "",
+      wardCode: "",
+      subcounty: "",
+    };
     setFilters(next);
     void load(next, origin);
     const id = locationSequence.current;
@@ -595,7 +619,7 @@ export function Discovery({
           <span className="discovery-selected-service">
             <ServiceIcon category={applied.category} size={16} />
             {featuredServices.find((s) => s.category === applied.category)
-              ?.name ?? applied.category}
+              ?.name ?? categoryLabel(applied.category)}
             <button
               type="button"
               aria-label="Change selected service"
@@ -845,7 +869,7 @@ export function Discovery({
                         <span className="discovery-provider-symbol">
                           <ServiceIcon category={p.category} />
                         </span>
-                        <span>{p.category}</span>
+                        <span>{categoryLabel(p.category)}</span>
                         <button
                           className="icon-button"
                           aria-label={`${saved.includes(p.id) ? "Unsave" : "Save"} ${p.name}`}
@@ -936,7 +960,7 @@ export function Discovery({
                 <div>
                   <span className="map-status-dot" />
                   <strong>
-                    {`${featuredServices.find((s) => s.category === applied.category)?.name ?? applied.category} · ${loading ? "Finding matches…" : `${results.length} ${results.length === 1 ? "provider" : "providers"}`}`}
+                    {`${featuredServices.find((s) => s.category === applied.category)?.name ?? categoryLabel(applied.category)} · ${loading ? "Finding matches…" : `${results.length} ${results.length === 1 ? "provider" : "providers"}`}`}
                   </strong>
                 </div>
                 <button
@@ -1005,7 +1029,7 @@ export function Discovery({
             {portfolioTypes.map((c) => (
               <button key={c} onClick={() => changeCategory(c)}>
                 <ServiceIcon category={c} />
-                <span>{c}</span>
+                <span>{categoryLabel(c)}</span>
                 {filters.category === c && <Check size={17} />}
               </button>
             ))}
@@ -1069,7 +1093,9 @@ export function Discovery({
               >
                 <option value="">All services</option>
                 {portfolioTypes.map((c) => (
-                  <option key={c}>{c}</option>
+                  <option key={c} value={c}>
+                    {categoryLabel(c)}
+                  </option>
                 ))}
               </select>
             </label>
@@ -1125,25 +1151,36 @@ export function Discovery({
               </p>
             )}
             <div className="discovery-form-pair">
-              <label>
-                County
-                <input
-                  maxLength={100}
-                  value={filters.county}
-                  onChange={(e) => {
-                    locationSequence.current++;
-                    setLocating(false);
-                    setPoint(null);
-                    setFilters((old) => ({
-                      ...old,
-                      county: e.target.value,
-                      area: "",
-                      radius: "",
-                    }));
-                  }}
-                  placeholder="e.g. Nairobi"
-                />
-              </label>
+              <KenyaLocationFields
+                search
+                value={filters}
+                county={filters.county}
+                onChange={(area, county) => {
+                  locationSequence.current++;
+                  setLocating(false);
+                  setPoint(null);
+                  setFilters((old) => ({
+                    ...old,
+                    ...area,
+                    county,
+                    area: "",
+                    radius: "",
+                  }));
+                }}
+              />
+              {filters.category === "Laboratory" && (
+                <label>
+                  Laboratory domain
+                  <select
+                    value={filters.laboratoryDomain ?? ""}
+                    onChange={(e) => patch("laboratoryDomain", e.target.value)}
+                  >
+                    <option value="">Any domain</option>
+                    <option>Medical</option>
+                    <option>Agricultural</option>
+                  </select>
+                </label>
+              )}
               <label>
                 Estate / neighbourhood
                 <input
@@ -1233,7 +1270,9 @@ export function Discovery({
                 {detailNotice}
               </p>
             )}
-            <span className="desk-eyebrow">{details.category}</span>
+            <span className="desk-eyebrow">
+              {categoryLabel(details.category)}
+            </span>
             <p className="discovery-detail-description">
               {details.description ||
                 "Contact this provider for details about its services and requirements."}

@@ -1,4 +1,5 @@
 "use client";
+import { categoryLabel } from "@/lib/service-categories";
 
 import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
@@ -158,7 +159,7 @@ export function LocationMap({
       element.dataset.labeled = String(positionedProviders.length <= 8);
       element.setAttribute(
         "aria-label",
-        `${provider.name}, ${provider.category}. View details`,
+        `${provider.name}, ${categoryLabel(provider.category)}. View details`,
       );
       const Icon = provider.category.includes("Pharmacy")
         ? Pill

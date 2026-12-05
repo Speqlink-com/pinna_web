@@ -1,7 +1,9 @@
 "use client";
+import { categoryLabel, categoryCapabilities } from "@/lib/service-categories";
 import { AmbulanceWorkspace } from "./ambulance-workspace";
 import { CatalogueImport } from "./catalogue-import";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
+import { KenyaLocationFields } from "./kenya-location-fields";
 import { InsuranceSelector } from "./insurance-controls";
 import { LocationMap } from "./location-map";
 import { LocationOperations } from "./location-operations";
@@ -94,6 +96,10 @@ function normalize(p: ClientPortfolio): PortfolioForm {
     category: p.category,
     county: p.county,
     estate: p.estate ?? "",
+    countyCode: p.county_code ?? "",
+    constituencyCode: p.constituency_code ?? "",
+    wardCode: p.ward_code ?? "",
+    subcounty: p.subcounty ?? "",
     address: p.address,
     phone: p.phone,
     registrationNumber: p.registration_number,
@@ -698,7 +704,9 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                           </span>
                           <Status p={p} />
                         </div>
-                        <span className="client-category">{p.category}</span>
+                        <span className="client-category">
+                          {categoryLabel(p.category)}
+                        </span>
                         <h2>{p.name}</h2>
                         <p className="client-card-location">
                           <PremiumIcon name="location" size={19} />
@@ -842,7 +850,13 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
             <nav className="client-editor-nav" aria-label="Portfolio sections">
               {[
                 ["details", "Portfolio details"],
-                ["services", "Products & insurance (optional)"],
+                [
+                  "services",
+                  categoryCapabilities(form.category, form.categoryDetails)
+                    .insurance
+                    ? "Catalogue & insurance (optional)"
+                    : "Catalogue (optional)",
+                ],
                 ["location", "Location & optional hours"],
                 ["documents", "Verification documents"],
                 ["history", "Review history"],
@@ -851,7 +865,17 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                   ? [["vehicles", "Vehicles & approval"]]
                   : []),
                 ...(business && detail
-                  ? [["operations", "Availability & stock"]]
+                  ? [
+                      [
+                        "operations",
+                        categoryCapabilities(
+                          form.category,
+                          form.categoryDetails,
+                        ).inventory
+                          ? "Availability & stock"
+                          : "Availability",
+                      ],
+                    ]
                   : []),
               ].map(([key, label], index) => (
                 <button
@@ -930,12 +954,38 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                         <select
                           value={form.category}
                           onChange={(e) => {
+                            if (
+                              form.services.some((s) => s.kind === "product") &&
+                              !categoryCapabilities(e.target.value).inventory
+                            ) {
+                              setError(
+                                "This category does not support product inventory. Remove or transfer existing products before changing the category.",
+                              );
+                              return;
+                            }
+                            if (
+                              (form.insurance.length ||
+                                form.insuranceProviderIds?.length) &&
+                              !categoryCapabilities(e.target.value).insurance
+                            ) {
+                              if (
+                                !window.confirm(
+                                  "This service does not accept human medical insurance. Clear the selected cover declarations and change category?",
+                                )
+                              )
+                                return;
+                              patch("insurance", []);
+                              patch("insuranceProviderIds", []);
+                              patch("insurancePlanIds", []);
+                            }
                             patch("category", e.target.value);
                             patch("categoryDetails", {});
                           }}
                         >
                           {Object.keys(options?.categories ?? {}).map((c) => (
-                            <option key={c}>{c}</option>
+                            <option key={c} value={c}>
+                              {categoryLabel(c)}
+                            </option>
                           ))}
                         </select>
                       </Field>
@@ -995,100 +1045,130 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                         </Field>
                       </div>
                     </fieldset>
+                    {form.category === "Laboratory" && (
+                      <label className="laboratory-domain">
+                        Laboratory domain
+                        <select
+                          value={String(
+                            form.categoryDetails.laboratoryDomain ?? "",
+                          )}
+                          onChange={(e) =>
+                            patch("categoryDetails", {
+                              ...form.categoryDetails,
+                              laboratoryDomain: e.target.value,
+                            })
+                          }
+                        >
+                          <option value="">
+                            Choose before submitting for approval
+                          </option>
+                          <option>Medical</option>
+                          <option>Agricultural</option>
+                          <option>Medical and agricultural</option>
+                        </select>
+                      </label>
+                    )}
                     <details className="ops-hours">
                       <summary>Additional service details — optional</summary>
                       <h3 className="client-subheading">
-                        {form.category} details
+                        {categoryLabel(form.category)} details
                       </h3>
                       <fieldset
                         disabled={!editable || busy}
                         className="client-fields"
                       >
-                        {options?.categories[form.category]?.map((field) => (
-                          <Field
-                            key={field.key}
-                            label={field.label}
-                            hint={
-                              field.type === "list"
-                                ? "Separate items with commas."
-                                : undefined
-                            }
-                          >
-                            {field.type === "boolean" ? (
-                              <select
-                                value={
-                                  form.categoryDetails[field.key] === undefined
-                                    ? ""
-                                    : String(form.categoryDetails[field.key])
-                                }
-                                onChange={(e) =>
-                                  patch("categoryDetails", {
-                                    ...form.categoryDetails,
-                                    [field.key]: e.target.value === "true",
-                                  })
-                                }
-                              >
-                                <option value="" disabled>
-                                  Choose an option
-                                </option>
-                                <option value="true">Yes</option>
-                                <option value="false">No</option>
-                              </select>
-                            ) : field.type === "select" ? (
-                              <select
-                                value={String(
-                                  form.categoryDetails[field.key] ?? "",
-                                )}
-                                onChange={(e) =>
-                                  patch("categoryDetails", {
-                                    ...form.categoryDetails,
-                                    [field.key]: e.target.value,
-                                  })
-                                }
-                              >
-                                <option value="" disabled>
-                                  Choose an option
-                                </option>
-                                {field.options?.map((o) => (
-                                  <option key={o}>{o}</option>
-                                ))}
-                              </select>
-                            ) : (
-                              <input
-                                type={
-                                  field.type === "number" ? "number" : "text"
-                                }
-                                min={field.type === "number" ? 1 : undefined}
-                                max={field.type === "number" ? 500 : undefined}
-                                value={
-                                  Array.isArray(form.categoryDetails[field.key])
-                                    ? (
-                                        form.categoryDetails[
-                                          field.key
-                                        ] as string[]
-                                      ).join(", ")
-                                    : String(
-                                        form.categoryDetails[field.key] ?? "",
-                                      )
-                                }
-                                maxLength={field.type === "list" ? 2000 : 500}
-                                onChange={(e) =>
-                                  patch("categoryDetails", {
-                                    ...form.categoryDetails,
-                                    [field.key]:
-                                      field.type === "list"
-                                        ? e.target.value
-                                            .split(",")
-                                            .map((v) => v.trim())
-                                        : field.type === "number"
-                                          ? Number(e.target.value)
-                                          : e.target.value,
-                                  })
-                                }
-                              />
-                            )}
-                          </Field>
-                        ))}
+                        {options?.categories[form.category]
+                          ?.filter((field) => field.key !== "laboratoryDomain")
+                          .map((field) => (
+                            <Field
+                              key={field.key}
+                              label={field.label}
+                              hint={
+                                field.type === "list"
+                                  ? "Separate items with commas."
+                                  : undefined
+                              }
+                            >
+                              {field.type === "boolean" ? (
+                                <select
+                                  value={
+                                    form.categoryDetails[field.key] ===
+                                    undefined
+                                      ? ""
+                                      : String(form.categoryDetails[field.key])
+                                  }
+                                  onChange={(e) =>
+                                    patch("categoryDetails", {
+                                      ...form.categoryDetails,
+                                      [field.key]: e.target.value === "true",
+                                    })
+                                  }
+                                >
+                                  <option value="" disabled>
+                                    Choose an option
+                                  </option>
+                                  <option value="true">Yes</option>
+                                  <option value="false">No</option>
+                                </select>
+                              ) : field.type === "select" ? (
+                                <select
+                                  value={String(
+                                    form.categoryDetails[field.key] ?? "",
+                                  )}
+                                  onChange={(e) =>
+                                    patch("categoryDetails", {
+                                      ...form.categoryDetails,
+                                      [field.key]: e.target.value,
+                                    })
+                                  }
+                                >
+                                  <option value="" disabled>
+                                    Choose an option
+                                  </option>
+                                  {field.options?.map((o) => (
+                                    <option key={o}>{o}</option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <input
+                                  type={
+                                    field.type === "number" ? "number" : "text"
+                                  }
+                                  min={field.type === "number" ? 1 : undefined}
+                                  max={
+                                    field.type === "number" ? 500 : undefined
+                                  }
+                                  value={
+                                    Array.isArray(
+                                      form.categoryDetails[field.key],
+                                    )
+                                      ? (
+                                          form.categoryDetails[
+                                            field.key
+                                          ] as string[]
+                                        ).join(", ")
+                                      : String(
+                                          form.categoryDetails[field.key] ?? "",
+                                        )
+                                  }
+                                  maxLength={field.type === "list" ? 2000 : 500}
+                                  onChange={(e) =>
+                                    patch("categoryDetails", {
+                                      ...form.categoryDetails,
+                                      [field.key]:
+                                        field.type === "list"
+                                          ? e.target.value
+                                              .split(",")
+                                              .map((v) => v.trim())
+                                          : field.type === "number"
+                                            ? Number(e.target.value)
+                                            : e.target.value,
+                                    })
+                                  }
+                                />
+                              )}
+                            </Field>
+                          ))}
                       </fieldset>{" "}
                     </details>
                   </>
@@ -1098,7 +1178,16 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                     <SectionTitle
                       eyebrow="02 / OFFERINGS"
                       title="Help customers compare"
-                      description="List the services or products available at this location. Prices are in Kenyan shillings."
+                      description={
+                        form.category === "Insurance provider"
+                          ? "Describe the medical covers and enquiry services you offer. Use On request when a customer needs an individual quote."
+                          : categoryCapabilities(
+                                form.category,
+                                form.categoryDetails,
+                              ).inventory
+                            ? "List the services or products available at this location. Prices are in Kenyan shillings."
+                            : "List the services available at this location and their charges in Kenyan shillings."
+                      }
                     />
                     <fieldset disabled={!catalogueEditable || busy}>
                       <label className="client-field">
@@ -1107,7 +1196,14 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                           type="search"
                           value={catalogueSearch}
                           maxLength={100}
-                          placeholder="Search name or SKU"
+                          placeholder={
+                            categoryCapabilities(
+                              form.category,
+                              form.categoryDetails,
+                            ).inventory
+                              ? "Search name or SKU"
+                              : "Search service name"
+                          }
                           onChange={(e) => {
                             setCatalogueSearch(e.target.value);
                             setCataloguePage(0);
@@ -1156,85 +1252,101 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                                   }
                                 />
                               </Field>
-                              <Field label="SKU / reference">
-                                <input
-                                  maxLength={60}
-                                  value={service.sku ?? ""}
-                                  onChange={(e) =>
-                                    patch(
-                                      "services",
-                                      form.services.map((s, i) =>
-                                        i === index
-                                          ? { ...s, sku: e.target.value }
-                                          : s,
-                                      ),
-                                    )
-                                  }
-                                />
-                              </Field>
-                              <Field label="Stock unit">
-                                <input
-                                  maxLength={40}
-                                  placeholder="e.g. pack, item"
-                                  value={service.unit ?? ""}
-                                  onChange={(e) =>
-                                    patch(
-                                      "services",
-                                      form.services.map((s, i) =>
-                                        i === index
-                                          ? { ...s, unit: e.target.value }
-                                          : s,
-                                      ),
-                                    )
-                                  }
-                                />
-                              </Field>
-                              <Field label="Low-stock alert level">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={1000000000}
-                                  step={1}
-                                  value={service.lowStockThreshold ?? 0}
-                                  onChange={(e) =>
-                                    patch(
-                                      "services",
-                                      form.services.map((s, i) =>
-                                        i === index
-                                          ? {
-                                              ...s,
-                                              lowStockThreshold: Number(
-                                                e.target.value,
-                                              ),
-                                            }
-                                          : s,
-                                      ),
-                                    )
-                                  }
-                                />
-                              </Field>
-                              <Field label="Offering type">
-                                <select
-                                  value={service.kind ?? "service"}
-                                  onChange={(e) =>
-                                    patch(
-                                      "services",
-                                      form.services.map((s, i) =>
-                                        i === index
-                                          ? {
-                                              ...s,
-                                              kind: e.target.value as
-                                                "service" | "product",
-                                            }
-                                          : s,
-                                      ),
-                                    )
-                                  }
-                                >
-                                  <option value="service">Service</option>
-                                  <option value="product">Product</option>
-                                </select>
-                              </Field>
+                              {service.kind === "product" && (
+                                <>
+                                  <Field label="SKU / reference">
+                                    <input
+                                      maxLength={60}
+                                      value={service.sku ?? ""}
+                                      onChange={(e) =>
+                                        patch(
+                                          "services",
+                                          form.services.map((s, i) =>
+                                            i === index
+                                              ? { ...s, sku: e.target.value }
+                                              : s,
+                                          ),
+                                        )
+                                      }
+                                    />
+                                  </Field>
+                                  <Field label="Stock unit">
+                                    <input
+                                      maxLength={40}
+                                      placeholder="e.g. pack, item"
+                                      value={service.unit ?? ""}
+                                      onChange={(e) =>
+                                        patch(
+                                          "services",
+                                          form.services.map((s, i) =>
+                                            i === index
+                                              ? { ...s, unit: e.target.value }
+                                              : s,
+                                          ),
+                                        )
+                                      }
+                                    />
+                                  </Field>
+                                  <Field label="Low-stock alert level">
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={1000000000}
+                                      step={1}
+                                      value={service.lowStockThreshold ?? 0}
+                                      onChange={(e) =>
+                                        patch(
+                                          "services",
+                                          form.services.map((s, i) =>
+                                            i === index
+                                              ? {
+                                                  ...s,
+                                                  lowStockThreshold: Number(
+                                                    e.target.value,
+                                                  ),
+                                                }
+                                              : s,
+                                          ),
+                                        )
+                                      }
+                                    />
+                                  </Field>
+                                </>
+                              )}
+                              {(categoryCapabilities(
+                                form.category,
+                                form.categoryDetails,
+                              ).inventory ||
+                                service.kind === "product") && (
+                                <Field label="Offering type">
+                                  <select
+                                    value={service.kind ?? "service"}
+                                    onChange={(e) =>
+                                      patch(
+                                        "services",
+                                        form.services.map((s, i) =>
+                                          i === index
+                                            ? {
+                                                ...s,
+                                                kind: e.target.value as
+                                                  "service" | "product",
+                                              }
+                                            : s,
+                                        ),
+                                      )
+                                    }
+                                  >
+                                    <option value="service">Service</option>
+                                    {(categoryCapabilities(
+                                      form.category,
+                                      form.categoryDetails,
+                                    ).inventory ||
+                                      service.kind === "product") && (
+                                      <option value="product">Product</option>
+                                    )}
+                                  </select>
+                                </Field>
+                              )}
                               <Field label="Price basis">
                                 <select
                                   value={service.priceType}
@@ -1354,36 +1466,49 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                             ]);
                           }}
                         >
-                          <Plus size={16} /> Add service or product
+                          <Plus size={16} />{" "}
+                          {categoryCapabilities(
+                            form.category,
+                            form.categoryDetails,
+                          ).inventory
+                            ? "Add service or product"
+                            : form.category === "Insurance provider"
+                              ? "Add cover or enquiry service"
+                              : "Add service"}
                         </button>
                       )}
-                      <div className="client-subsection">
-                        <InsuranceSelector
-                          providerIds={form.insuranceProviderIds ?? []}
-                          planIds={form.insurancePlanIds ?? []}
-                          onChange={(providers, plans) => {
-                            patch("insuranceProviderIds", providers);
-                            patch("insurancePlanIds", plans);
-                          }}
-                        />
-                        <Field
-                          label="Other insurance labels (legacy)"
-                          hint="For an unlisted insurer, add its name here. Select known insurers and exact plans above. Leave empty for self-pay."
-                        >
-                          <textarea
-                            rows={3}
-                            value={form.insurance.join(", ")}
-                            maxLength={5000}
-                            onChange={(e) =>
-                              patch(
-                                "insurance",
-                                e.target.value.split(",").map((s) => s.trim()),
-                              )
-                            }
-                            placeholder="e.g. Jubilee, SHA"
+                      {categoryCapabilities(form.category, form.categoryDetails)
+                        .insurance && (
+                        <div className="client-subsection">
+                          <InsuranceSelector
+                            providerIds={form.insuranceProviderIds ?? []}
+                            planIds={form.insurancePlanIds ?? []}
+                            onChange={(providers, plans) => {
+                              patch("insuranceProviderIds", providers);
+                              patch("insurancePlanIds", plans);
+                            }}
                           />
-                        </Field>
-                      </div>
+                          <Field
+                            label="Other insurance labels (legacy)"
+                            hint="For an unlisted insurer, add its name here. Select known insurers and exact plans above. Leave empty for self-pay."
+                          >
+                            <textarea
+                              rows={3}
+                              value={form.insurance.join(", ")}
+                              maxLength={5000}
+                              onChange={(e) =>
+                                patch(
+                                  "insurance",
+                                  e.target.value
+                                    .split(",")
+                                    .map((s) => s.trim()),
+                                )
+                              }
+                              placeholder="e.g. Jubilee, SHA"
+                            />
+                          </Field>
+                        </div>
+                      )}
                     </fieldset>
                   </>
                 )}
@@ -1425,7 +1550,7 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                                 ...previous,
                                 latitude: point.lat,
                                 longitude: point.lng,
-                                ...(place?.county
+                                ...(place?.county && !previous.countyCode
                                   ? { county: place.county }
                                   : {}),
                                 ...(place?.estate
@@ -1448,13 +1573,17 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                             onChange={(e) => patch("estate", e.target.value)}
                           />
                         </Field>
-                        <Field label="County">
-                          <input
-                            value={form.county}
-                            maxLength={100}
-                            onChange={(e) => patch("county", e.target.value)}
-                          />
-                        </Field>
+                        <KenyaLocationFields
+                          value={form}
+                          county={form.county}
+                          onChange={(area, county) =>
+                            setForm((previous) =>
+                              previous
+                                ? { ...previous, ...area, county }
+                                : null,
+                            )
+                          }
+                        />
                         <Field label="Physical address">
                           <input
                             value={form.address}

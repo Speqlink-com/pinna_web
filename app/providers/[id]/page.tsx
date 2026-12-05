@@ -1,3 +1,4 @@
+import { categoryLabel } from "@/lib/service-categories";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { backendFetch } from "@/lib/server/backend";
@@ -33,7 +34,7 @@ export default async function ProviderPage({
         <span className="eyebrow">PUBLISHED ON PINNAA</span>
         <h1>{p.name}</h1>
         <p>
-          {p.category} · {p.county}
+          {categoryLabel(p.category)} · {p.county}
         </p>
         <p>{p.address}</p>
         <p>{p.description}</p>

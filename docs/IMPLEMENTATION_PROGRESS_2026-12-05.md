@@ -1,0 +1,28 @@
+# BT parity implementation progress — 5 December 2026
+
+This release implements the discovery/onboarding and inbox foundations plus the moderated Community discussion increment from [the audit](BT_PARITY_AUDIT_2026-12-05.md). The complete BT backlog is not closed by this release.
+
+## Implemented in web and API
+
+- Stable existing category keys with the five requested display labels, plus a distinct veterinary-officer category. Published listings and old category filters retain their identities.
+- Category-specific optional details, a medical/agricultural/both laboratory domain, insurer/intermediary/administrator distinctions, relevant catalogue/insurance controls and inventory navigation. Ambulance registration remains exclusive to ambulance portfolios.
+- Shared county → constituency → ward selectors and server validation using 47 counties, 290 constituencies and 1,450 wards from BT's versioned IEBC reference. New submissions require the full location; existing listings are grandfathered and receive completion controls. Administrative subcounty is a separate optional manual field, **not** a relabelled constituency or a claimed complete authoritative subcounty register.
+- Expanded insurer reference catalogue including Britam and APA, preserving pre-existing identifiers and acceptance links. No made-up exact plans and no automatic provider acceptance. Source dates refer to the IRA reference snapshot, not a live coverage check.
+- Persistent customer/provider header messages and notifications, actual unread-message totals across the inbox, focus/event refresh and generic deep-linked updates. Administrator notifications do not unlock private messages.
+- Community Healthcare/Agriculture/Parents & caregivers, 16 topics, posts, search, own posts, saved posts, reactions, moderated replies, reporting, blocking/unblocking, local group proposals/membership and an independent Admin moderation queue. Editing published content returns it to pending review. Direct URL access obeys group membership and blocks. All writes use current identities, validation and audit events.
+
+## Rollout
+
+Deploy backend migration `0008_discovery_community` and its runtime grants before publishing the web build. No new secret or AI key is required. The release does not alter Google login, email verification, MFA or direct Admin business approval.
+
+Reference geography contains electoral facts from the 2022 IEBC snapshot; it does not promise current automatic administrative ward matching. Existing map pins and reverse address lookup remain available alongside manual reference selection. Structured filters deliberately exclude legacy locations without the selected recorded area; those providers can still appear through their existing area text and map coordinates until completed.
+
+## Still on the audit register
+
+- C08–C10 and C12–C16: professional credentials/rooms/cases, donation exchange/attachments, events and aggregate insights. These are not represented as active production features.
+- Provider network/referral workflow, further branch/organisation modelling, expanded professional/team permissions, appointment Calendar/push, medicine/prescription workflows and full EMS facility handoff.
+- Structured personal health/family/cycle/ANC modules, concern/intelligence reporting, performance/export, billing/payments, broad preferences/help and PWA work.
+- A current administrative-subcounty source/crosswalk and comprehensive location-to-ward boundary matching; those must not be fabricated from electoral constituency names.
+- Production medical-document scanning remains an independent operator integration. This release does not bypass fail-closed document-sharing checks or enable AI search without its configured key.
+
+The audit's individual C/F identifiers remain the reference for subsequent increments. Module completion requires observed behavior and authorization/integration tests, not merely navigation or capability flags.

@@ -19,6 +19,7 @@ export const portfolioTypes = [
   "Ambulance service",
   "Agrovet",
   "Veterinary practice",
+  "Veterinary officer",
   "Laboratory",
   "Home care",
   "Independent consultant",
@@ -44,6 +45,11 @@ export type Portfolio = {
   id: string;
   name: string;
   category: string;
+  county_code?: string;
+  constituency_code?: string;
+  ward_code?: string;
+  subcounty?: string;
+  category_details?: Record<string, unknown>;
   county: string;
   address: string;
   status:
@@ -105,7 +111,9 @@ export type Message = {
   client_message_id?: string | null;
 };
 export type DashboardData = {
+  unreadMessages?: number;
   serviceAccess?: {
+    inventory?: boolean;
     ambulanceRegistration: boolean;
     ambulanceOperations: boolean;
   };

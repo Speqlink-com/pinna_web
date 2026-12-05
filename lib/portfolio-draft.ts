@@ -58,8 +58,12 @@ export function correctionSection(field: string, message = "") {
   )
     return "services";
   if (
-    /^(latitude|longitude|county|estate|address|openingHours)/.test(field) ||
-    /coordinates|opening|closing|day can/i.test(message)
+    /^(latitude|longitude|county|constituency|ward|subcounty|estate|address|openingHours)/.test(
+      field,
+    ) ||
+    /county|constituency|ward|subcounty|coordinates|opening|closing|day can/i.test(
+      message,
+    )
   )
     return "location";
   return "details";

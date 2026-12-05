@@ -63,6 +63,7 @@ export default async function DashboardPage({
               "ambulances",
               "settings",
             ];
+  allowed.push("community", "updates");
   if (!allowed.includes(section)) notFound();
   return (
     <Dashboard key={`${user.id}:${section}`} user={user} section={section} />

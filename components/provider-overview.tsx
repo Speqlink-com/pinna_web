@@ -1,4 +1,5 @@
 "use client";
+import { categoryLabel } from "@/lib/service-categories";
 import Link from "next/link";
 import {
   Building2,
@@ -140,7 +141,7 @@ export function ProviderOverview({
                   </span>
                   <div className="provider-business-summary">
                     <Link href={detail(p)}>{p.name}</Link>
-                    <span>{p.category}</span>
+                    <span>{categoryLabel(p.category)}</span>
                     <p>
                       <MapPin size={13} />
                       {p.county || "Location not set"}

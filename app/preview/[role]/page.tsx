@@ -23,6 +23,7 @@ export default async function PreviewPage({
       : role === "business"
         ? ["overview", "portfolios", "messages", "settings"]
         : ["overview", "applications", "team", "settings"];
+  allowed.push("community");
   if (!allowed.includes(section)) notFound();
   return (
     <Dashboard

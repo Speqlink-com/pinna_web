@@ -1,3 +1,4 @@
+import { categoryLabel } from "@/lib/service-categories";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -108,7 +109,7 @@ export function AdminOverview({
               <div>
                 <strong>{p.name}</strong>
                 <p>
-                  {p.category} · {p.county || "Location not set"}
+                  {categoryLabel(p.category)} · {p.county || "Location not set"}
                 </p>
               </div>
               <span className={`status-badge status-${p.status.toLowerCase()}`}>

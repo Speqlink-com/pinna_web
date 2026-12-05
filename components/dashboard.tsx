@@ -1,4 +1,6 @@
 "use client";
+import { categoryLabel } from "@/lib/service-categories";
+import { CommunityWorkspace } from "./community-workspace";
 import { Discovery } from "./discovery-workspace";
 import { AmbulanceRoute } from "./business-service-gate";
 import { ProviderTeam } from "./provider-team";
@@ -38,7 +40,7 @@ import type { LucideIcon } from "lucide-react";
 import { ProviderOverview } from "./provider-overview";
 import { AdminOverview } from "./admin-overview";
 import { PremiumIcon } from "./premium-icon";
-import { BusinessNotifications } from "./business-notifications";
+import { WorkspaceInbox } from "./workspace-inbox";
 import { ClientWorkspace } from "./client-workspace";
 import { IdentityAdmin } from "./identity-admin";
 import { IdentitySecurity } from "./identity-security";
@@ -168,7 +170,7 @@ export function Dashboard({
     };
   }, [preview]);
   useEffect(() => {
-    if (preview || (!isBusiness && section !== "messages")) return;
+    if (preview) return;
     const timer = setInterval(
       () => {
         if (document.visibilityState === "hidden") return;
@@ -192,6 +194,7 @@ export function Dashboard({
     (isBusiness && section === "discover");
   const navigation = isAdmin
     ? [
+        { key: "community", label: "Community review", icon: Users },
         { key: "overview", label: "Overview", icon: LayoutGrid },
         { key: "applications", label: "Registrations", icon: FileCheck2 },
         { key: "clients", label: "Account access", icon: ShieldCheck },
@@ -216,7 +219,9 @@ export function Dashboard({
             icon: FileCheck2,
           },
           { key: "messages", label: "Messages", icon: MessagesSquare },
-          { key: "inventory", label: "Inventory", icon: Building2 },
+          ...(data.serviceAccess?.inventory
+            ? [{ key: "inventory", label: "Inventory", icon: Building2 }]
+            : []),
           ...(data.serviceAccess?.ambulanceOperations
             ? [{ key: "ambulances", label: "Ambulance desk", icon: Truck }]
             : []),
@@ -241,7 +246,14 @@ export function Dashboard({
           { key: "updates", label: "Updates", icon: Clock },
           { key: "messages", label: "Messages", icon: MessagesSquare },
         ];
+  if (!isAdmin)
+    navigation.splice(
+      isBusiness ? navigation.findIndex((item) => item.key === "updates") : 1,
+      0,
+      { key: "community", label: "Community", icon: Users },
+    );
   const titles: Record<string, string> = {
+    community: "Community",
     overview: isAdmin
       ? "Platform overview"
       : isBusiness
@@ -349,8 +361,19 @@ export function Dashboard({
                 <item.icon size={18} />
               )}
               <span>{item.label}</span>
-              {item.key === "messages" && data.conversations.length > 0 ? (
-                <span className="nav-count">{data.conversations.length}</span>
+              {item.key === "messages" &&
+              (data.unreadMessages ??
+                data.conversations.reduce(
+                  (n, c) => n + (c.unread_count ?? 0),
+                  0,
+                )) > 0 ? (
+                <span className="nav-count">
+                  {data.unreadMessages ??
+                    data.conversations.reduce(
+                      (n, c) => n + (c.unread_count ?? 0),
+                      0,
+                    )}
+                </span>
               ) : null}
               {item.key === "applications" &&
               data.portfolios.filter((p) => p.status === "SUBMITTED").length ? (
@@ -495,24 +518,7 @@ export function Dashboard({
             <span className="secure-label">
               <PremiumIcon name="lock" size={17} /> Secure workspace
             </span>
-            {isBusiness && (
-              <BusinessNotifications
-                portfolios={data.portfolios}
-                preview={preview}
-              />
-            )}
-            {isBusiness && (
-              <Link
-                className="icon-button provider-messages-shortcut"
-                href={href("messages")}
-                aria-label="Open customer messages"
-              >
-                <PremiumIcon name="message" size={25} />
-                {data.conversations.length > 0 && (
-                  <span>{data.conversations.length}</span>
-                )}
-              </Link>
-            )}
+            <WorkspaceInbox base={base} preview={preview} admin={isAdmin} />
             <Link
               href={href("settings")}
               className="account-profile-icon"
@@ -565,7 +571,9 @@ export function Dashboard({
             </div>
           ) : (
             <>
-              {!preview && section === "ambulances" ? (
+              {section === "community" ? (
+                <CommunityWorkspace user={user} preview={preview} />
+              ) : !preview && section === "ambulances" ? (
                 <AmbulanceRoute user={user} access={data.serviceAccess} />
               ) : !preview && section === "inventory" && isBusiness ? (
                 <InventoryWorkspace />
@@ -575,7 +583,7 @@ export function Dashboard({
                 <PersonalWorkspace view={section} business={isBusiness} />
               ) : !preview && section === "requests" && !isAdmin ? (
                 <ServiceRequests user={user} />
-              ) : !preview && section === "updates" && !isAdmin ? (
+              ) : !preview && section === "updates" ? (
                 <WorkspaceActivity tasks={isBusiness} />
               ) : !preview &&
                 ["staff", "locations"].includes(section) &&
@@ -824,7 +832,7 @@ export function Dashboard({
                                   <div className="portfolio-row-name">
                                     <strong>{p.name}</strong>
                                     <span>
-                                      {p.category}{" "}
+                                      {categoryLabel(p.category)}{" "}
                                       <span className="dot-divider">·</span>{" "}
                                       {p.county}
                                     </span>
@@ -993,7 +1001,7 @@ export function Dashboard({
           <div className="portfolio-detail">
             <Status status={selected.status} />
             <h3>{selected.name}</h3>
-            <p>{selected.category}</p>
+            <p>{categoryLabel(selected.category)}</p>
             <dl>
               <div>
                 <dt>Location</dt>
@@ -1156,7 +1164,9 @@ function PortfolioForm({
         Portfolio type
         <select value={category} onChange={(e) => setCategory(e.target.value)}>
           {portfolioTypes.map((t) => (
-            <option key={t}>{t}</option>
+            <option key={t} value={t}>
+              {categoryLabel(t)}
+            </option>
           ))}
         </select>
       </label>

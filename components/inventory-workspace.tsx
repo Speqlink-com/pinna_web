@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import { categoryCapabilities } from "@/lib/service-categories";
 import { api } from "@/lib/api";
 import { ActionFeedback } from "./action-feedback";
 type Offering = { id: string; name: string; kind?: string };
@@ -29,7 +30,13 @@ type Stock = {
 };
 export function InventoryWorkspace() {
   const [locations, setLocations] = useState<
-      { id: string; name: string; scopes?: string[] | null }[]
+      {
+        id: string;
+        name: string;
+        category?: string;
+        legacy_inventory?: boolean;
+        scopes?: string[] | null;
+      }[]
     >([]),
     [id, setId] = useState(""),
     [data, setData] = useState<Stock | null>(null),
@@ -41,11 +48,20 @@ export function InventoryWorkspace() {
   const requestKey = useRef("");
   useEffect(() => {
     api<{
-      locations: { id: string; name: string; scopes?: string[] | null }[];
+      locations: {
+        id: string;
+        name: string;
+        category?: string;
+        legacy_inventory?: boolean;
+        scopes?: string[] | null;
+      }[];
     }>("team")
       .then((r) => {
         const list = r.locations.filter(
-          (x) => !x.scopes || x.scopes.includes("operations"),
+          (x) =>
+            (categoryCapabilities(x.category ?? "").inventory ||
+              x.legacy_inventory) &&
+            (!x.scopes || x.scopes.includes("operations")),
         );
         setLocations(list);
         setId(list[0]?.id ?? "");

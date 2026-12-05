@@ -100,6 +100,10 @@ export type PortfolioForm = {
   name: string;
   category: string;
   county: string;
+  countyCode?: string;
+  constituencyCode?: string;
+  wardCode?: string;
+  subcounty?: string;
   estate?: string;
   address: string;
   phone: string;

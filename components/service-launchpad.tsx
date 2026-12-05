@@ -50,14 +50,14 @@ export const featuredServices = [
     detail: "Transport & response",
   },
   {
-    name: "Laboratories",
+    name: "Laboratory (agricultural/medical)",
     category: "Laboratory",
     Icon: FlaskConical,
     artwork: null,
     detail: "Tests & diagnostics",
   },
   {
-    name: "Veterinary care",
+    name: "Vet/Veterinary clinic",
     category: "Veterinary practice",
     Icon: PawPrint,
     artwork: "veterinary",
@@ -71,7 +71,7 @@ export const featuredServices = [
     detail: "Support at home",
   },
   {
-    name: "Specialists",
+    name: "Medical consultant",
     category: "Independent consultant",
     Icon: Stethoscope,
     artwork: "specialist",

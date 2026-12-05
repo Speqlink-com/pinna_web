@@ -19,6 +19,7 @@ type Offering = {
   unit?: string;
   lowStockThreshold?: number;
   name: string;
+  kind?: string;
   available: boolean;
   trackInventory: boolean;
   quantity: number;
@@ -338,31 +339,35 @@ export function LocationOperations({
                     />{" "}
                     Available
                   </label>
-                  <label className="operation-toggle">
-                    <input
-                      type="checkbox"
-                      checked={item.trackInventory}
-                      onChange={(e) =>
-                        service(index, { trackInventory: e.target.checked })
-                      }
-                    />{" "}
-                    Track inventory
-                  </label>
-                  <label>
-                    Stock on hand
-                    <input
-                      type="number"
-                      aria-label={`${item.name} stock on hand`}
-                      min={0}
-                      max={1000000000}
-                      step={1}
-                      disabled={!item.trackInventory}
-                      value={item.quantity}
-                      onChange={(e) =>
-                        service(index, { quantity: Number(e.target.value) })
-                      }
-                    />
-                  </label>
+                  {(item.kind === "product" || item.trackInventory) && (
+                    <>
+                      <label className="operation-toggle">
+                        <input
+                          type="checkbox"
+                          checked={item.trackInventory}
+                          onChange={(e) =>
+                            service(index, { trackInventory: e.target.checked })
+                          }
+                        />{" "}
+                        Track inventory
+                      </label>
+                      <label>
+                        Stock on hand
+                        <input
+                          type="number"
+                          aria-label={`${item.name} stock on hand`}
+                          min={0}
+                          max={1000000000}
+                          step={1}
+                          disabled={!item.trackInventory}
+                          value={item.quantity}
+                          onChange={(e) =>
+                            service(index, { quantity: Number(e.target.value) })
+                          }
+                        />
+                      </label>
+                    </>
+                  )}
                 </div>
               ))}
             <div className="ops-pagination">
@@ -395,10 +400,9 @@ export function LocationOperations({
               <p>Add services or products to the business catalogue first.</p>
             )}
             <p className="small-muted">
-              Inventory is optional for each offering. Stock at zero marks a
-              tracked item out of stock. Ambulance and other services can use
-              availability without tracking stock. Every stock adjustment
-              retains a reason and balance.
+              Availability applies to every service. Inventory controls appear
+              only for products; stock adjustments retain their reason and
+              balance.
             </p>
             <h3>Opening hours</h3>
             <details className="ops-hours">
