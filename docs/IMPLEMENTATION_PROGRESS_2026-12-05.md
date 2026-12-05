@@ -1,6 +1,6 @@
 # BT parity implementation progress — 5 December 2026
 
-This release implements the discovery/onboarding and inbox foundations plus moderated Community discussions, provider coordination and professional community from [the audit](BT_PARITY_AUDIT_2026-12-05.md). The complete BT backlog is not closed by this release.
+This release implements the discovery/onboarding and inbox foundations plus moderated Community discussions, provider coordination and professional community and Community events/free exchange from [the audit](BT_PARITY_AUDIT_2026-12-05.md). The complete BT backlog is not closed by this release.
 
 ## Implemented in web and API
 
@@ -31,9 +31,15 @@ Credential changes invalidate old membership/moderator approval revisions. Activ
 
 Deploy `0010_professional_community` before the web. No new secret is required. Operator setup and limits are documented in [professional community](../../pinna_infra/docs/PROFESSIONAL_COMMUNITY.md). Live posting requires a real qualified reviewer to be approved, joined and assigned by Super Admin.
 
+## Community resources increment
+
+C12 text listings/request coordination, C14 free learning events, and the corresponding C15 Admin resource review are implemented in web and API. Give & exchange accepts only free mobility aids, farm hand tools and non-powered equipment, with condition notes, a one-recipient lot reservation and recipient-confirmed receipt. Events have explicit EAT dates, capacity, organizer acceptance and cancellation. Independent Admin review, corrections, reporting, blocking, expiry, saved listings, private request notes, pagination and exact notification links apply to both.
+
+Runtime permissions protect encrypted submission/review lineage; private notes do not become Admin inbox access. My requests preserves only the member's minimal status receipt after a listing closes or becomes inaccessible. Deploy `0011_community_resources` before the web. No new secret is needed for text listings. [Module rules, retention and operator dependencies](../../pinna_infra/docs/COMMUNITY_RESOURCES.md) cover the implementation and C13 attachment gate.
+
 ## Remaining audit items
 
-- C10 and C12–C14/C16: structured peer cases, donation exchange/attachments, events and aggregate insights; the corresponding C15 support work remains open. Professional rooms in this release are limited to workflows, research and learning. Clinical cases, record imports and room attachments remain unavailable.
+- C10, C13 and C16: structured peer cases, resource attachments and aggregate insights; the corresponding C15 clinical/file/analytics support work remains open. Professional rooms in this release are limited to workflows, research and learning. Clinical cases, record imports and room attachments remain unavailable.
 - Further branch/organisation modelling, expanded professional/team permissions, appointment Calendar/push, medicine/prescription workflows and full EMS facility handoff. F14/F15 coordination is implemented as described above; the broader increment 4 remains open.
 - Structured personal health/family/cycle/ANC modules, concern/intelligence reporting, performance/export, billing/payments, broad preferences/help and PWA work.
 - A current administrative-subcounty source/crosswalk and comprehensive location-to-ward boundary matching; those must not be fabricated from electoral constituency names.

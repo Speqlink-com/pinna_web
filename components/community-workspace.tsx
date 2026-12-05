@@ -28,6 +28,11 @@ const ProfessionalCommunity = lazy(() =>
     default: m.ProfessionalCommunity,
   })),
 );
+const CommunityResources = lazy(() =>
+  import("./community-resources").then((m) => ({
+    default: m.CommunityResources,
+  })),
+);
 type Topic = { id: string; area: string; label: string };
 type Group = {
   id: string;
@@ -81,6 +86,8 @@ const tabs = [
   ["saved", "Saved posts"],
   ["groups", "Local groups"],
   ["professionals", "Professional community"],
+  ["events", "Learn & events"],
+  ["exchange", "Give & exchange"],
   ["blocked", "Blocked members"],
   ["help", "Get help"],
   ["guidelines", "Guidelines"],
@@ -100,13 +107,17 @@ export function CommunityWorkspace({
     [groups, setGroups] = useState<Group[]>([]),
     [posts, setPosts] = useState<Post[]>([]),
     [view, setView] = useState(
-      searchParams.get("professional") ||
-        searchParams.get("professionalPost") ||
-        searchParams.get("application")
-        ? "professionals"
-        : admin
-          ? "moderation"
-          : "feed",
+      searchParams.get("resource")
+        ? searchParams.get("resourceKind") === "DONATION"
+          ? "exchange"
+          : "events"
+        : searchParams.get("professional") ||
+            searchParams.get("professionalPost") ||
+            searchParams.get("application")
+          ? "professionals"
+          : admin
+            ? "moderation"
+            : "feed",
     ),
     [area, setArea] = useState(""),
     [topic, setTopic] = useState(""),
@@ -140,11 +151,15 @@ export function CommunityWorkspace({
     [location, setLocation] = useState<Area>({});
   const submissionKey = useRef(crypto.randomUUID()),
     replyKey = useRef(crypto.randomUUID());
+  const resourceDirty = useRef(false);
+  const resourceDirtyChange = useCallback((dirty: boolean) => {
+    resourceDirty.current = dirty;
+  }, []);
   const flight = useRef(false),
     sequence = useRef(0),
     dialog = useRef<HTMLDialogElement>(null);
   const load = useCallback(async () => {
-    if (preview || view === "professionals") {
+    if (preview || ["professionals", "events", "exchange"].includes(view)) {
       setLoading(false);
       return;
     }
@@ -271,6 +286,12 @@ export function CommunityWorkspace({
     }
   }
   function navigate(next: string) {
+    if (
+      resourceDirty.current &&
+      !window.confirm("Discard the unsaved Community changes?")
+    )
+      return;
+    resourceDirty.current = false;
     setView(next);
     setPage(0);
     setThread(null);
@@ -348,7 +369,7 @@ export function CommunityWorkspace({
             you.
           </p>
         </div>
-        {view !== "professionals" && (
+        {!["professionals", "events", "exchange"].includes(view) && (
           <button
             className="button primary"
             disabled={preview}
@@ -368,7 +389,7 @@ export function CommunityWorkspace({
           setMessage("");
         }}
       />
-      {view !== "professionals" && (
+      {!["professionals", "events", "exchange"].includes(view) && (
         <div className="community-entry-cards">
           {[
             ["HEALTHCARE", "Healthcare", "Care, wellbeing and access"],
@@ -420,7 +441,17 @@ export function CommunityWorkspace({
           </button>
         ))}
       </nav>
-      {view === "professionals" ? (
+      {["events", "exchange"].includes(view) ? (
+        <Suspense fallback={<p role="status">Loading community resources…</p>}>
+          <CommunityResources
+            key={view}
+            user={user}
+            kind={view === "events" ? "EVENT" : "DONATION"}
+            preview={preview}
+            onDirtyChange={resourceDirtyChange}
+          />
+        </Suspense>
+      ) : view === "professionals" ? (
         <Suspense
           fallback={<p role="status">Loading professional community…</p>}
         >

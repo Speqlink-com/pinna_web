@@ -49,6 +49,14 @@ const content: Record<
         text: "Credential references are retained while an application is active. Unresolved applications expire after 90 days. References for withdrawn, expired or rejected applications are erased from active storage after a further 90 days; suspended references are erased after 365 days. Encrypted submission snapshots and review notes are erased after 365 days. Withdrawn room-discussion content and its replies are erased after 90 days. Minimal account, membership and audit metadata remain for accountability. Existing backups follow the operator's separate backup-retention policy and are not erased by active-storage cleanup.",
       },
       {
+        title: "Community events and exchanges",
+        text: "Published listings are visible to signed-in members after independent Admin review. A request shares your display name and encrypted coordination note only with its organizer or donor; Admin moderation does not open private request notes. Events require organizer acceptance. Free exchange lots require donor acceptance and recipient-confirmed receipt. My requests keeps a minimal status receipt after listing closure or blocking. Community does not import health records, arrange transport or process payments.",
+      },
+      {
+        title: "Community resource retention",
+        text: "Unresolved listings expire after 90 days. Events close at their stated end and exchanges within 90 days. Active listing content is erased 90 days after rejected, withdrawn, expired or completed closure; hidden listing content is retained for review up to 365 days. Closed request notes are erased after 90 days; accepted event notes are erased after the event has been closed for 90 days. Encrypted submission snapshots, report reasons and review notes are erased after 365 days. Minimal reservation, consent and audit metadata remain. Backups follow the operator’s separate retention policy.",
+      },
+      {
         title: "Account and data requests",
         text: "Contact info@pinnaa.com for access, correction, deletion or security enquiries concerning Pinnaa by Bismart Inc. Include only the details needed to identify your request; do not email passwords, MFA codes or medical documents. Account verification may be required before a data request is fulfilled.",
       },

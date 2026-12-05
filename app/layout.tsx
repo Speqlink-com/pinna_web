@@ -10,6 +10,7 @@ import "./workspace-brand.css";
 import "./community.css";
 import "./coordination.css";
 import "./professional-community.css";
+import "./community-resources.css";
 const inter = localFont({
   src: [
     {
