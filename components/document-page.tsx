@@ -41,8 +41,16 @@ const content: Record<
         text: "If you choose Google, we request your basic profile and verified email to identify your account. We do not request your Gmail, contacts, or Google Drive content.",
       },
       {
+        title: "Professional community",
+        text: "Professional access is reviewed separately from business approval. Credential references are encrypted and available only to the applicant and credential reviewers. Only current, opted-in contributor profiles appear to signed-in members. Private rooms require current personal approval and explicit membership; qualified assigned moderators review contributions. Rooms do not import medical records or accept identifiable patient/farm cases, attachments or clinical treatment requests. Credential changes, withdrawal and expiry end access immediately.",
+      },
+      {
+        title: "Professional information retention",
+        text: "Credential references are retained while an application is active. Unresolved applications expire after 90 days. References for withdrawn, expired or rejected applications are erased from active storage after a further 90 days; suspended references are erased after 365 days. Encrypted submission snapshots and review notes are erased after 365 days. Withdrawn room-discussion content and its replies are erased after 90 days. Minimal account, membership and audit metadata remain for accountability. Existing backups follow the operator's separate backup-retention policy and are not erased by active-storage cleanup.",
+      },
+      {
         title: "Account and data requests",
-        text: "Use the official Pinnaa support channel provided by your service operator for access, correction, deletion, or security questions. Retention periods, a verified privacy contact, and the final operating privacy policy must be published before public launch.",
+        text: "Contact info@pinnaa.com for access, correction, deletion or security enquiries concerning Pinnaa by Bismart Inc. Include only the details needed to identify your request; do not email passwords, MFA codes or medical documents. Account verification may be required before a data request is fulfilled.",
       },
     ],
   },

@@ -9,6 +9,7 @@ import "./discovery-services.css";
 import "./workspace-brand.css";
 import "./community.css";
 import "./coordination.css";
+import "./professional-community.css";
 const inter = localFont({
   src: [
     {

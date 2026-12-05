@@ -5,6 +5,8 @@ import {
   useRef,
   useState,
   type FormEvent,
+  lazy,
+  Suspense,
 } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -21,6 +23,11 @@ import { api } from "@/lib/api";
 import type { User } from "@/lib/types";
 import { ActionFeedback } from "./action-feedback";
 import { KenyaLocationFields, type Area } from "./kenya-location-fields";
+const ProfessionalCommunity = lazy(() =>
+  import("./professional-community").then((m) => ({
+    default: m.ProfessionalCommunity,
+  })),
+);
 type Topic = { id: string; area: string; label: string };
 type Group = {
   id: string;
@@ -73,6 +80,7 @@ const tabs = [
   ["mine", "My posts"],
   ["saved", "Saved posts"],
   ["groups", "Local groups"],
+  ["professionals", "Professional community"],
   ["blocked", "Blocked members"],
   ["help", "Get help"],
   ["guidelines", "Guidelines"],
@@ -84,13 +92,22 @@ export function CommunityWorkspace({
   user: User;
   preview?: boolean;
 }) {
-  const requestedPost = useSearchParams().get("post");
+  const searchParams = useSearchParams();
+  const requestedPost = searchParams.get("post");
   const [blocked, setBlocked] = useState<{ id: string; name: string }[]>([]);
   const admin = ["ADMIN", "SUPER_ADMIN"].includes(user.role);
   const [topics, setTopics] = useState<Topic[]>([]),
     [groups, setGroups] = useState<Group[]>([]),
     [posts, setPosts] = useState<Post[]>([]),
-    [view, setView] = useState(admin ? "moderation" : "feed"),
+    [view, setView] = useState(
+      searchParams.get("professional") ||
+        searchParams.get("professionalPost") ||
+        searchParams.get("application")
+        ? "professionals"
+        : admin
+          ? "moderation"
+          : "feed",
+    ),
     [area, setArea] = useState(""),
     [topic, setTopic] = useState(""),
     [query, setQuery] = useState(""),
@@ -127,7 +144,7 @@ export function CommunityWorkspace({
     sequence = useRef(0),
     dialog = useRef<HTMLDialogElement>(null);
   const load = useCallback(async () => {
-    if (preview) {
+    if (preview || view === "professionals") {
       setLoading(false);
       return;
     }
@@ -331,13 +348,15 @@ export function CommunityWorkspace({
             you.
           </p>
         </div>
-        <button
-          className="button primary"
-          disabled={preview}
-          onClick={() => start()}
-        >
-          <Plus size={18} /> Start a conversation
-        </button>
+        {view !== "professionals" && (
+          <button
+            className="button primary"
+            disabled={preview}
+            onClick={() => start()}
+          >
+            <Plus size={18} /> Start a conversation
+          </button>
+        )}
       </header>
       <ActionFeedback
         busy={busy}
@@ -349,42 +368,44 @@ export function CommunityWorkspace({
           setMessage("");
         }}
       />
-      <div className="community-entry-cards">
-        {[
-          ["HEALTHCARE", "Healthcare", "Care, wellbeing and access"],
-          [
-            "AGRICULTURE",
-            "Agriculture",
-            "Farming, livestock and the environment",
-          ],
-          [
-            "PARENTS",
-            "Parents & caregivers",
-            "Questions and shared experiences",
-          ],
-        ].map(([id, name, detail]) => (
-          <button
-            key={id}
-            aria-pressed={
-              id === "PARENTS"
-                ? topic === "parenting"
-                : area === id && topic !== "parenting"
-            }
-            onClick={() => {
-              setArea(id === "PARENTS" ? "HEALTHCARE" : id);
-              setTopic(id === "PARENTS" ? "parenting" : "");
-              setGroup("");
-              navigate("feed");
-            }}
-          >
-            <span>
-              {id === "AGRICULTURE" ? "02" : id === "PARENTS" ? "03" : "01"}
-            </span>
-            <strong>{name}</strong>
-            <small>{detail}</small>
-          </button>
-        ))}
-      </div>
+      {view !== "professionals" && (
+        <div className="community-entry-cards">
+          {[
+            ["HEALTHCARE", "Healthcare", "Care, wellbeing and access"],
+            [
+              "AGRICULTURE",
+              "Agriculture",
+              "Farming, livestock and the environment",
+            ],
+            [
+              "PARENTS",
+              "Parents & caregivers",
+              "Questions and shared experiences",
+            ],
+          ].map(([id, name, detail]) => (
+            <button
+              key={id}
+              aria-pressed={
+                id === "PARENTS"
+                  ? topic === "parenting"
+                  : area === id && topic !== "parenting"
+              }
+              onClick={() => {
+                setArea(id === "PARENTS" ? "HEALTHCARE" : id);
+                setTopic(id === "PARENTS" ? "parenting" : "");
+                setGroup("");
+                navigate("feed");
+              }}
+            >
+              <span>
+                {id === "AGRICULTURE" ? "02" : id === "PARENTS" ? "03" : "01"}
+              </span>
+              <strong>{name}</strong>
+              <small>{detail}</small>
+            </button>
+          ))}
+        </div>
+      )}
       <nav className="community-tabs" aria-label="Community sections">
         {[
           ...tabs,
@@ -399,7 +420,13 @@ export function CommunityWorkspace({
           </button>
         ))}
       </nav>
-      {view === "help" ? (
+      {view === "professionals" ? (
+        <Suspense
+          fallback={<p role="status">Loading professional community…</p>}
+        >
+          <ProfessionalCommunity user={user} preview={preview} />
+        </Suspense>
+      ) : view === "help" ? (
         <section className="panel community-help">
           <h2>Find the right connection</h2>
           <div>

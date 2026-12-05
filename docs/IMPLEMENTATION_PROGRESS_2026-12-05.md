@@ -1,6 +1,6 @@
 # BT parity implementation progress — 5 December 2026
 
-This release implements the discovery/onboarding and inbox foundations plus moderated Community discussions and provider coordination from [the audit](BT_PARITY_AUDIT_2026-12-05.md). The complete BT backlog is not closed by this release.
+This release implements the discovery/onboarding and inbox foundations plus moderated Community discussions, provider coordination and professional community from [the audit](BT_PARITY_AUDIT_2026-12-05.md). The complete BT backlog is not closed by this release.
 
 ## Implemented in web and API
 
@@ -23,9 +23,17 @@ Implemented F14's reciprocal provider network and F15's customer-confirmed servi
 
 Backend migration `0009_provider_coordination` must be deployed before this web increment. Full module rules and limits are in [provider coordination](../../pinna_infra/docs/PROVIDER_COORDINATION.md).
 
-## Still on the audit register
+## Professional community increment
 
-- C08–C10 and C12–C16: professional credentials/rooms/cases, donation exchange/attachments, events and aggregate insights. These are not represented as active production features.
+C08 contributor profiles, C09 approved/joined rooms, and the credential/discussion part of C15 are implemented. Credentials have private encrypted references, independent Admin review, correction/renewal, expiry and withdrawal. The directory is opt-in. Healthcare, Veterinary & animal health, and Research & One Health have separate permissions. Room moderation is explicitly assigned to an individually approved, MFA-protected business or Admin contributor; it does not confer platform Admin authority. General professional workflow/research/learning discussions and replies require independent qualified moderation. Saving, reactions, reports, two-way blocks, direct URLs and pagination share the access gates.
+
+Credential changes invalidate old membership/moderator approval revisions. Active room content and evidence are encrypted, with recorded consent, audited reads and enforced retention/redaction. The public Community composer is absent from the professional tab. No fake professional approval or automatic reviewer is seeded.
+
+Deploy `0010_professional_community` before the web. No new secret is required. Operator setup and limits are documented in [professional community](../../pinna_infra/docs/PROFESSIONAL_COMMUNITY.md). Live posting requires a real qualified reviewer to be approved, joined and assigned by Super Admin.
+
+## Remaining audit items
+
+- C10 and C12–C14/C16: structured peer cases, donation exchange/attachments, events and aggregate insights; the corresponding C15 support work remains open. Professional rooms in this release are limited to workflows, research and learning. Clinical cases, record imports and room attachments remain unavailable.
 - Further branch/organisation modelling, expanded professional/team permissions, appointment Calendar/push, medicine/prescription workflows and full EMS facility handoff. F14/F15 coordination is implemented as described above; the broader increment 4 remains open.
 - Structured personal health/family/cycle/ANC modules, concern/intelligence reporting, performance/export, billing/payments, broad preferences/help and PWA work.
 - A current administrative-subcounty source/crosswalk and comprehensive location-to-ward boundary matching; those must not be fabricated from electoral constituency names.
