@@ -67,9 +67,11 @@ type Target = {
 export function CoordinationWorkspace({
   user,
   preview = false,
+  initialLocationId = "",
 }: {
   user: User;
   preview?: boolean;
+  initialLocationId?: string;
 }) {
   const params = useSearchParams();
   const business = user.role === "BUSINESS";
@@ -79,7 +81,9 @@ export function CoordinationWorkspace({
       : "connections",
   );
   const [data, setData] = useState<CoordinationData>(empty);
-  const [location, setLocation] = useState(params.get("location") ?? "");
+  const [location, setLocation] = useState(
+    initialLocationId || params.get("location") || "",
+  );
   const [offset, setOffset] = useState(0);
   const [linkOffset, setLinkOffset] = useState(0);
   const [loading, setLoading] = useState(true),

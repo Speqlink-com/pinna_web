@@ -660,7 +660,6 @@ export function Discovery({
         <ServiceLaunchpad
           selected={applied.category}
           onSelect={changeCategory}
-          onViewAll={() => setModal("categories")}
           map={view === "map"}
           preview={preview}
           businessBuyer={businessBuyer}

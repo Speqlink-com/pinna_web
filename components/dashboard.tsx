@@ -1,4 +1,9 @@
 "use client";
+import { ProviderWorkbench } from "./provider-workbench";
+import { ProviderGuide } from "./provider-guide";
+import { RecordsWorkspace } from "./records-workspace";
+import { ReferenceWorkspace } from "./reference-workspace";
+import { useSearchParams } from "next/navigation";
 import { categoryLabel } from "@/lib/service-categories";
 import { CommunityWorkspace } from "./community-workspace";
 import { CoordinationWorkspace } from "./coordination-workspace";
@@ -9,7 +14,7 @@ import { WorkspaceActivity } from "./workspace-activity";
 import { ServiceRequests } from "./service-requests";
 import { InsuranceAdmin } from "./insurance-controls";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -36,6 +41,8 @@ import {
   AlertCircle,
   Mail,
   CircleHelp,
+  History,
+  MapPin,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ProviderOverview } from "./provider-overview";
@@ -114,6 +121,10 @@ export function Dashboard({
   section?: string;
   preview?: boolean;
 }) {
+  const workspaceParams = useSearchParams();
+  const editingBusiness =
+    workspaceParams.get("editor") === "1" ||
+    workspaceParams.get("create") === "1";
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN",
     isBusiness = user.role === "BUSINESS";
   const [data, setData] = useState<DashboardData>(() =>
@@ -201,14 +212,26 @@ export function Dashboard({
         { key: "clients", label: "Account access", icon: ShieldCheck },
         { key: "insurance", label: "Insurance catalogue", icon: ShieldCheck },
         { key: "ambulances", label: "Fleet review", icon: Truck },
+        { key: "intelligence", label: "Intelligence review", icon: FileCheck2 },
+        { key: "surveillance", label: "Surveillance", icon: MapPin },
+        { key: "reports", label: "Platform reports", icon: LayoutGrid },
+        { key: "concerns", label: "Report a concern", icon: AlertCircle },
         ...(user.role === "SUPER_ADMIN"
-          ? [{ key: "team", label: "Admin team", icon: Users }]
+          ? [
+              { key: "entities", label: "Organizations", icon: Building2 },
+              { key: "audit", label: "Audit trail", icon: History },
+              { key: "team", label: "Admin team", icon: Users },
+            ]
           : []),
       ]
     : isBusiness
       ? [
           { key: "overview", label: "Overview", icon: LayoutGrid },
-          { key: "portfolios", label: "My businesses", icon: Building2 },
+          {
+            key: "portfolios",
+            label: "My Product & Services",
+            icon: Building2,
+          },
           {
             key: "locations",
             label: "Operating desk",
@@ -227,12 +250,28 @@ export function Dashboard({
           ...(data.serviceAccess?.ambulanceOperations
             ? [{ key: "ambulances", label: "Ambulance desk", icon: Truck }]
             : []),
-          { key: "staff", label: "Business team", icon: Users },
+          { key: "staff", label: "Team & access", icon: Users },
+          ...(data.portfolios.some((p) => p.category === "Pharmacy / chemist")
+            ? [
+                {
+                  key: "prescriptions",
+                  label: "Prescription inbox",
+                  icon: FileCheck2,
+                },
+              ]
+            : []),
+          ...(data.portfolios.some((p) => p.category === "Hospital / clinic")
+            ? [{ key: "incoming", label: "Incoming ambulances", icon: Truck }]
+            : []),
+          { key: "performance", label: "Performance", icon: LayoutGrid },
+          { key: "billing", label: "Plan & billing", icon: Building2 },
           { key: "discover", label: "B2B marketplace", icon: Search },
           { key: "updates", label: "Updates", icon: Clock },
           { key: "records", label: "Records & documents", icon: FileCheck2 },
           { key: "reminders", label: "Reminders", icon: Clock },
           { key: "bookmarks", label: "Saved services", icon: Bookmark },
+          { key: "concerns", label: "Report a concern", icon: AlertCircle },
+          { key: "preferences", label: "Preferences", icon: SlidersHorizontal },
         ]
       : [
           { key: "overview", label: "Discover", icon: Search },
@@ -248,6 +287,8 @@ export function Dashboard({
           { key: "updates", label: "Updates", icon: Clock },
           { key: "messages", label: "Messages", icon: MessagesSquare },
           { key: "referrals", label: "My referrals", icon: Users },
+          { key: "prescriptions", label: "Prescriptions", icon: FileCheck2 },
+          { key: "concerns", label: "Report a concern", icon: AlertCircle },
         ];
   if (!isAdmin)
     navigation.splice(
@@ -256,6 +297,18 @@ export function Dashboard({
       { key: "community", label: "Community", icon: Users },
     );
   const titles: Record<string, string> = {
+    "provider-help": "Provider guide",
+    prescriptions: isBusiness ? "Prescription inbox" : "Prescriptions",
+    intelligence: "Intelligence review",
+    surveillance: "Surveillance",
+    reports: "Platform reports",
+    entities: "Organizations",
+    audit: "Audit trail",
+    incoming: "Incoming ambulances",
+    performance: "Performance",
+    billing: "Plan & billing",
+    concerns: "Report a concern",
+    preferences: "Preferences",
     community: "Community",
     network: "Network & referrals",
     referrals: "My referrals",
@@ -342,54 +395,67 @@ export function Dashboard({
             </span>
           </div>
         </div>
-        <div className="nav-caption">WORKSPACE</div>
+        <div className="nav-caption">
+          {isBusiness ? "PROVIDER OPERATIONS" : "WORKSPACE"}
+        </div>
         <nav aria-label="Main navigation">
           {navigation.map((item) => (
-            <Link
-              key={item.key}
-              href={href(item.key)}
-              aria-label={item.label}
-              title={item.label}
-              className={`nav-item ${section === item.key ? "active" : ""}`}
-              onClick={() => setMenu(false)}
-              aria-current={section === item.key ? "page" : undefined}
-            >
-              {item.key === "messages" ? (
-                <PremiumIcon name="message" size={24} />
-              ) : item.key === "portfolios" || item.key === "clients" ? (
-                <PremiumIcon name="business" size={26} />
-              ) : item.key === "team" ? (
-                <PremiumIcon name="team" size={24} />
-              ) : item.key === "overview" && !isAdmin && !isBusiness ? (
-                <PremiumIcon name="search" size={21} />
-              ) : (
-                <item.icon size={18} />
+            <Fragment key={item.key}>
+              {isBusiness && item.key === "discover" && (
+                <div className="nav-caption pw-nav-caption">WORKSPACE</div>
               )}
-              <span>{item.label}</span>
-              {item.key === "messages" &&
-              (data.unreadMessages ??
-                data.conversations.reduce(
-                  (n, c) => n + (c.unread_count ?? 0),
-                  0,
-                )) > 0 ? (
-                <span className="nav-count">
-                  {data.unreadMessages ??
-                    data.conversations.reduce(
-                      (n, c) => n + (c.unread_count ?? 0),
-                      0,
-                    )}
-                </span>
-              ) : null}
-              {item.key === "applications" &&
-              data.portfolios.filter((p) => p.status === "SUBMITTED").length ? (
-                <span className="nav-count">
-                  {
-                    data.portfolios.filter((p) => p.status === "SUBMITTED")
-                      .length
-                  }
-                </span>
-              ) : null}
-            </Link>
+              {isBusiness && item.key === "performance" && (
+                <div className="nav-caption pw-nav-caption">
+                  INSIGHTS & ACCOUNT
+                </div>
+              )}
+              <Link
+                key={item.key}
+                href={href(item.key)}
+                aria-label={item.label}
+                title={item.label}
+                className={`nav-item ${section === item.key ? "active" : ""}`}
+                onClick={() => setMenu(false)}
+                aria-current={section === item.key ? "page" : undefined}
+              >
+                {item.key === "messages" ? (
+                  <PremiumIcon name="message" size={24} />
+                ) : item.key === "portfolios" || item.key === "clients" ? (
+                  <PremiumIcon name="business" size={26} />
+                ) : item.key === "team" ? (
+                  <PremiumIcon name="team" size={24} />
+                ) : item.key === "overview" && !isAdmin && !isBusiness ? (
+                  <PremiumIcon name="search" size={21} />
+                ) : (
+                  <item.icon size={18} />
+                )}
+                <span>{item.label}</span>
+                {item.key === "messages" &&
+                (data.unreadMessages ??
+                  data.conversations.reduce(
+                    (n, c) => n + (c.unread_count ?? 0),
+                    0,
+                  )) > 0 ? (
+                  <span className="nav-count">
+                    {data.unreadMessages ??
+                      data.conversations.reduce(
+                        (n, c) => n + (c.unread_count ?? 0),
+                        0,
+                      )}
+                  </span>
+                ) : null}
+                {item.key === "applications" &&
+                data.portfolios.filter((p) => p.status === "SUBMITTED")
+                  .length ? (
+                  <span className="nav-count">
+                    {
+                      data.portfolios.filter((p) => p.status === "SUBMITTED")
+                        .length
+                    }
+                  </span>
+                ) : null}
+              </Link>
+            </Fragment>
           ))}
         </nav>
         <div className="sidebar-bottom">
@@ -436,7 +502,7 @@ export function Dashboard({
           </Link>
           {isBusiness && (
             <Link
-              href="/help"
+              href={href("provider-help")}
               className="nav-item"
               aria-label="Help & support"
               title="Help & support"
@@ -506,6 +572,7 @@ export function Dashboard({
               action={preview ? "/preview/business" : "/dashboard/portfolios"}
               method="get"
             >
+              <input type="hidden" name="editor" value="1" />
               <PremiumIcon name="search" size={19} />
               <input
                 type="search"
@@ -576,7 +643,57 @@ export function Dashboard({
             </div>
           ) : (
             <>
-              {section === "community" ? (
+              {(preview &&
+                [
+                  "inventory",
+                  "locations",
+                  "staff",
+                  "requests",
+                  "updates",
+                  "reminders",
+                  "bookmarks",
+                  "insurance",
+                  "ambulances",
+                  "clients",
+                ].includes(section)) ||
+              (isAdmin &&
+                [
+                  "intelligence",
+                  "surveillance",
+                  "reports",
+                  "entities",
+                  "audit",
+                ].includes(section)) ||
+              (user.role === "USER" && section === "prescriptions") ? (
+                <ReferenceWorkspace
+                  user={user}
+                  section={section}
+                  preview={preview}
+                />
+              ) : section === "concerns" ||
+                (isBusiness &&
+                  ["provider-help", "preferences"].includes(section)) ? (
+                <ProviderGuide view={section} preview={preview} />
+              ) : isBusiness &&
+                [
+                  "portfolios",
+                  "prescriptions",
+                  "performance",
+                  "incoming",
+                  "billing",
+                  "delivery",
+                ].includes(section) &&
+                !(section === "portfolios" && editingBusiness) ? (
+                <ProviderWorkbench
+                  key={section}
+                  user={user}
+                  data={data}
+                  preview={preview}
+                  section={section}
+                />
+              ) : section === "records" && !isAdmin ? (
+                <RecordsWorkspace business={isBusiness} preview={preview} />
+              ) : section === "community" ? (
                 <CommunityWorkspace user={user} preview={preview} />
               ) : ["network", "referrals"].includes(section) && !isAdmin ? (
                 <CoordinationWorkspace user={user} preview={preview} />

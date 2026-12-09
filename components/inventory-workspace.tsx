@@ -28,7 +28,9 @@ type Stock = {
     payload: { reference?: string; reason?: string };
   }[];
 };
-export function InventoryWorkspace() {
+export function InventoryWorkspace({
+  initialLocationId = "",
+}: { initialLocationId?: string } = {}) {
   const [locations, setLocations] = useState<
       {
         id: string;
@@ -64,10 +66,14 @@ export function InventoryWorkspace() {
             (!x.scopes || x.scopes.includes("operations")),
         );
         setLocations(list);
-        setId(list[0]?.id ?? "");
+        setId(
+          list.some((x) => x.id === initialLocationId)
+            ? initialLocationId
+            : (list[0]?.id ?? ""),
+        );
       })
       .catch((e) => setError(e.message));
-  }, []);
+  }, [initialLocationId]);
   useEffect(() => {
     if (!id) return;
     let active = true;

@@ -24,8 +24,52 @@ export default async function PreviewPage({
         ? ["overview", "portfolios", "messages", "settings"]
         : ["overview", "applications", "team", "settings"];
   allowed.push("community");
-  if (role === "business") allowed.push("network");
-  if (role === "customer") allowed.push("referrals");
+  if (role === "business")
+    allowed.push(
+      "network",
+      "inventory",
+      "locations",
+      "staff",
+      "prescriptions",
+      "performance",
+      "incoming",
+      "billing",
+      "delivery",
+      "provider-help",
+      "concerns",
+      "preferences",
+      "discover",
+      "requests",
+      "records",
+      "reminders",
+      "bookmarks",
+      "updates",
+    );
+  if (role === "customer")
+    allowed.push(
+      "referrals",
+      "prescriptions",
+      "concerns",
+      "records",
+      "discover",
+      "requests",
+      "updates",
+      "reminders",
+      "bookmarks",
+    );
+  if (role === "admin")
+    allowed.push(
+      "intelligence",
+      "surveillance",
+      "reports",
+      "audit",
+      "entities",
+      "concerns",
+      "updates",
+      "insurance",
+      "ambulances",
+      "clients",
+    );
   if (!allowed.includes(section)) notFound();
   return (
     <Dashboard

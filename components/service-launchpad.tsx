@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   Bookmark,
   CalendarDays,
-  ChevronRight,
   FlaskConical,
   HeartPulse,
   House,
@@ -18,6 +17,11 @@ import {
   ShieldCheck,
   Stethoscope,
   Bell,
+  BriefcaseMedical,
+  Package,
+  Boxes,
+  Accessibility,
+  Grid2X2,
 } from "lucide-react";
 
 export const featuredServices = [
@@ -77,19 +81,59 @@ export const featuredServices = [
     artwork: "specialist",
     detail: "Expert consultations",
   },
+  {
+    name: "Medical insurance",
+    category: "Insurance provider",
+    Icon: ShieldCheck,
+    artwork: null,
+    detail: "Cover & network support",
+  },
+  {
+    name: "Veterinary officer",
+    category: "Veterinary officer",
+    Icon: BriefcaseMedical,
+    artwork: "veterinary",
+    detail: "Animal health & farm visits",
+  },
+  {
+    name: "Pharmaceutical distributors",
+    category: "Pharmaceutical distributor",
+    Icon: Package,
+    artwork: null,
+    detail: "Medicine supply partners",
+  },
+  {
+    name: "Non-pharm distributors",
+    category: "Equipment / consumables distributor",
+    Icon: Boxes,
+    artwork: null,
+    detail: "Equipment & essential supplies",
+  },
+  {
+    name: "Hospice & nursing care",
+    category: "Hospice / nursing care",
+    Icon: Accessibility,
+    artwork: "homeCare",
+    detail: "Nursing & supportive care",
+  },
+  {
+    name: "Other services",
+    category: "Other service",
+    Icon: Grid2X2,
+    artwork: null,
+    detail: "More ways to connect",
+  },
 ] as const;
 
 export function ServiceLaunchpad({
   selected,
   onSelect,
-  onViewAll,
   map = false,
   preview,
   businessBuyer,
 }: {
   selected: string;
   onSelect: (category: string) => void;
-  onViewAll: () => void;
   map?: boolean;
   preview: boolean;
   businessBuyer: boolean;
@@ -119,9 +163,9 @@ export function ServiceLaunchpad({
                   : "Choose a starting point. We’ll help you find the right provider."}
               </p>
             </div>
-            <button type="button" onClick={onViewAll}>
-              View all <ChevronRight size={18} />
-            </button>
+            <span className="service-launchpad-count">
+              {featuredServices.length} services
+            </span>
           </header>
           <div className="service-launchpad-grid">
             {featuredServices.map(

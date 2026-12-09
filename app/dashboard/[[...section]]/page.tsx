@@ -33,6 +33,14 @@ export default async function DashboardPage({
         ? [
             "overview",
             "portfolios",
+            "prescriptions",
+            "incoming",
+            "performance",
+            "billing",
+            "delivery",
+            "provider-help",
+            "concerns",
+            "preferences",
             "discover",
             "inventory",
             "bookmarks",
@@ -66,6 +74,11 @@ export default async function DashboardPage({
               "settings",
             ];
   allowed.push("community", "updates");
+  allowed.push("concerns");
+  if (user.role === "USER") allowed.push("prescriptions");
+  if (["ADMIN", "SUPER_ADMIN"].includes(user.role))
+    allowed.push("intelligence", "surveillance", "reports");
+  if (user.role === "SUPER_ADMIN") allowed.push("audit", "entities");
   if (!allowed.includes(section)) notFound();
   return (
     <Dashboard key={`${user.id}:${section}`} user={user} section={section} />

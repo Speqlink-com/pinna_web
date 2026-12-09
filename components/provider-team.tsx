@@ -37,16 +37,20 @@ type TeamData = {
 export function ProviderTeam({
   user,
   operations = false,
+  initialLocationId = "",
 }: {
   user: User;
   operations?: boolean;
+  initialLocationId?: string;
 }) {
   const params = useSearchParams();
   const [data, setData] = useState<TeamData | null>(null),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
-    [location, setLocation] = useState(params.get("location") ?? ""),
+    [location, setLocation] = useState(
+      initialLocationId || params.get("location") || "",
+    ),
     [dirty, setDirty] = useState(false);
   const load = useCallback(async () => {
     setData(await api<TeamData>("team"));

@@ -11,6 +11,7 @@ import "./community.css";
 import "./coordination.css";
 import "./professional-community.css";
 import "./community-resources.css";
+import "./provider-workbench.css";
 const inter = localFont({
   src: [
     {

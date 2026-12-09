@@ -77,7 +77,7 @@ export function ProviderOverview({
   ];
   const detail = (p: Portfolio, tab?: string) =>
     preview
-      ? businessHref
+      ? `${businessHref}&portfolio=${encodeURIComponent(p.id)}${tab ? `&workspaceTab=${tab}` : ""}`
       : `${businessHref}?portfolio=${encodeURIComponent(p.id)}${tab ? `&tab=${tab}` : ""}`;
   return (
     <div className="provider-overview provider-desktop-overview">
@@ -170,7 +170,7 @@ export function ProviderOverview({
                   <Link
                     className="provider-manage-link"
                     aria-label={`Manage ${p.name}`}
-                    href={detail(p)}
+                    href={detail(p, "services")}
                   >
                     <ArrowUpRight size={18} />
                   </Link>

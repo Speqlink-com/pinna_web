@@ -46,3 +46,7 @@ Runtime permissions protect encrypted submission/review lineage; private notes d
 - Production medical-document scanning remains an independent operator integration. This release does not bypass fail-closed document-sharing checks or enable AI search without its configured key.
 
 The audit's individual C/F identifiers remain the reference for subsequent increments. Module completion requires observed behavior and authorization/integration tests, not merely navigation or capability flags.
+
+## Provider UI review — 9 December 2026
+
+The follow-up [provider UI parity review](PROVIDER_UI_PARITY_2026-12-09.md) records the BT dashboard traversal, per-module mapping, category controls and remaining backend contracts. The local web changes introduce a coherent selected-business workbench, detailed review history, additional section layouts and all 14 Explore services without View all. Existing editors and delegated staff routes are retained. No backend or deployment change belongs to this increment. New layouts without existing backend contracts are explicitly gated. Pinnaa browser verification remains outstanding because access to its local preview origin was declined; no pixel-level parity sign-off is claimed.
