@@ -122,6 +122,15 @@ export function ProfessionalCommunity({
       acknowledgement: false,
     });
   const [commentOffset, setCommentOffset] = useState(0);
+  const emptyCase = () => ({
+    context: "",
+    presentation: "",
+    question: "",
+    learning: "",
+    deidentified: false,
+    authorizedToDiscuss: false,
+  });
+  const [caseDraft, setCaseDraft] = useState(emptyCase);
   const [thread, setThread] = useState<ProfessionalThread | null>(null),
     [reply, setReply] = useState("");
   const [moderationReason, setModerationReason] = useState(""),
@@ -146,6 +155,7 @@ export function ProfessionalCommunity({
       form ||
       postDraft.title ||
       postDraft.body ||
+      Object.values(caseDraft).some(Boolean) ||
       reply.trim() ||
       (review && (reason.trim() || verification.trim())),
     ),
@@ -403,6 +413,9 @@ export function ProfessionalCommunity({
           revision: comment?.revision ?? thread.post.revision,
           reason: moderationReason,
           checked: contentChecked,
+          ...(thread.post.kind === "CASE" || thread.post.case
+            ? { deidentificationChecked: contentChecked }
+            : {}),
         },
       );
       if (action === "withdraw") setThread(null);
@@ -450,6 +463,7 @@ export function ProfessionalCommunity({
       (form ||
         postDraft.title ||
         postDraft.body ||
+        Object.values(caseDraft).some(Boolean) ||
         (review && (reason.trim() || verification.trim()))) &&
       !window.confirm("Discard this unsaved draft?")
     )
@@ -457,6 +471,7 @@ export function ProfessionalCommunity({
     setForm(null);
     setReview(null);
     setCompose(false);
+    setCaseDraft(emptyCase());
     setPostDraft({
       title: "",
       body: "",
@@ -1256,10 +1271,12 @@ export function ProfessionalCommunity({
               void run(async () => {
                 await api("community/professional/posts", {
                   ...postDraft,
+                  ...(postDraft.kind === "CASE" ? { case: caseDraft } : {}),
                   room,
                   requestKey: postKey.current,
                 });
                 postKey.current = crypto.randomUUID();
+                setCaseDraft(emptyCase());
                 setPostDraft({
                   title: "",
                   body: "",
@@ -1293,6 +1310,13 @@ export function ProfessionalCommunity({
                   <option value="WORKFLOW">Professional workflow</option>
                   <option value="RESEARCH">Research & evidence</option>
                   <option value="LEARNING">Professional learning</option>
+                  {data.features?.peerCases &&
+                    ["HEALTH", "VET"].includes(room) &&
+                    user.role !== "USER" && (
+                      <option value="CASE">
+                        Deidentified peer-learning case
+                      </option>
+                    )}
                 </select>
               </label>
               <label>
@@ -1307,6 +1331,67 @@ export function ProfessionalCommunity({
                   }
                 />
               </label>
+              {postDraft.kind === "CASE" && (
+                <section className="pw-panel">
+                  <h3>Structured peer-learning case</h3>
+                  <p>
+                    Use generalized learning material without names, contact
+                    details, exact dates, record identifiers or attachments. A
+                    qualified independent moderator must check the scope before
+                    publication.
+                  </p>
+                  {(
+                    ["context", "presentation", "question", "learning"] as const
+                  ).map((field) => (
+                    <label key={field}>
+                      {field[0].toUpperCase() + field.slice(1)}
+                      <textarea
+                        rows={3}
+                        required={field !== "learning"}
+                        minLength={field !== "learning" ? 10 : undefined}
+                        maxLength={field === "presentation" ? 1500 : 1000}
+                        value={caseDraft[field]}
+                        onChange={(e) =>
+                          setCaseDraft({
+                            ...caseDraft,
+                            [field]: e.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                  <label className="professional-check">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={caseDraft.deidentified}
+                      onChange={(e) =>
+                        setCaseDraft({
+                          ...caseDraft,
+                          deidentified: e.target.checked,
+                        })
+                      }
+                    />
+                    I removed identifying information from every field and the
+                    summary.
+                  </label>
+                  <label className="professional-check">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={caseDraft.authorizedToDiscuss}
+                      onChange={(e) =>
+                        setCaseDraft({
+                          ...caseDraft,
+                          authorizedToDiscuss: e.target.checked,
+                        })
+                      }
+                    />
+                    I am authorized to discuss this deidentified material for
+                    professional learning.
+                  </label>
+                </section>
+              )}
               <label>
                 Discussion
                 <textarea
@@ -1379,6 +1464,20 @@ export function ProfessionalCommunity({
               {thread.post.author_name} · {stamp(thread.post.created_at)} EAT
             </small>
             <p className="professional-note">{thread.post.body}</p>
+            {thread.post.case && (
+              <section className="pw-panel">
+                {(
+                  ["context", "presentation", "question", "learning"] as const
+                ).map((field) =>
+                  thread.post.case?.[field] ? (
+                    <article key={field}>
+                      <h3>{field[0].toUpperCase() + field.slice(1)}</h3>
+                      <p>{thread.post.case[field]}</p>
+                    </article>
+                  ) : null,
+                )}
+              </section>
+            )}
             {thread.post.review_note && (
               <p className="notice">Review: {thread.post.review_note}</p>
             )}

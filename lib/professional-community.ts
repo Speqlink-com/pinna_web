@@ -44,6 +44,7 @@ export type ProfessionalDraft = {
   revision: number;
 };
 export type ProfessionalWorkspace = {
+  features?: {peerCases:boolean};
   rooms: Room[];
   profiles: ProfessionalProfile[];
   directory: Pick<
@@ -65,6 +66,7 @@ export type ProfessionalWorkspace = {
   nextOffset: number | null;
 };
 export type ProfessionalPost = {
+  case?: {context:string;presentation:string;question:string;learning:string};
   id: string;
   room: string;
   author_id: string;

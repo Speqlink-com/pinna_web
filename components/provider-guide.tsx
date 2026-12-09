@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Bell, CircleHelp, FileText, ShieldCheck } from "lucide-react";
 import { KenyaLocationFields, type Area } from "./kenya-location-fields";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
+import { ConcernComposer, PreferencesPanel } from "./concern-preferences";
 const questions = [
   [
     "How do I add products and services?",
-    "Open My Product & Services, choose the business and select Manage catalogue. Stock batches and sales stay in Inventory & sales. The detailed three-section entry form is available as a preview while its additional fields are prepared.",
+    "Open My Product & Services, choose the business and select Manage catalogue. Stock batches and sales stay in Inventory & sales. Use the detailed Service, Medicine or Product form to save descriptions and category-specific fields.",
   ],
   [
     "How do I register another business?",
@@ -19,7 +20,7 @@ const questions = [
   ],
   [
     "Can staff have different access?",
-    "Team & access lets you invite people to selected locations with Operations, Messages or Requests permissions. Custom permission groups and ownership transfer are not available yet.",
+    "Team & access lets you invite people to selected locations with Operations, Messages or Requests permissions. Create custom roles within those permissions. Ownership changes require the proposed owner’s acceptance and independent Admin review; private customer history is protected.",
   ],
   [
     "Where can I track a customer request?",
@@ -51,6 +52,8 @@ export function ProviderGuide({
     [note, setNote] = useState(""),
     [review, setReview] = useState(false);
   useUnsavedChanges(Boolean(note.trim()));
+  if (!preview && view === "concerns") return <ConcernComposer />;
+  if (!preview && view === "preferences") return <PreferencesPanel />;
   if (view === "concerns")
     return (
       <div className="pw-support-page">

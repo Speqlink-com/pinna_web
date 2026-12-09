@@ -1,4 +1,5 @@
 "use client";
+import { FacilityWorkspace } from "./facility-workspace";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -503,6 +504,12 @@ export function AmbulanceWorkspace({
                 Call provider
               </a>
               {tracking.pickup && <p>Pickup: {tracking.pickup.label}</p>}
+              <FacilityWorkspace
+                key={tracking.id}
+                tripId={tracking.id}
+                tripState={tracking.state}
+                canRequest={tracking.customer_id === user.id}
+              />
               {tracking.position_at && (
                 <p>
                   Last operator location:{" "}
@@ -595,6 +602,12 @@ export function AmbulanceWorkspace({
                 Call provider
               </a>
               {tracking.pickup && <p>Pickup: {tracking.pickup.label}</p>}
+              <FacilityWorkspace
+                key={tracking.id}
+                tripId={tracking.id}
+                tripState={tracking.state}
+                canRequest={tracking.customer_id === user.id}
+              />
               {tracking.position_at && (
                 <p>
                   Last operator location:{" "}

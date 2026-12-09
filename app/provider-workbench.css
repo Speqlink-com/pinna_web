@@ -1453,3 +1453,33 @@
     margin-bottom: 10px;
   }
 }
+
+/* Connected workspace forms retain the existing desktop panel typography. */
+.pw-record-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.pw-record-form :is(fieldset, .pw-field-grid) label {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.pw-record-form .pw-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.pw-record-form .pw-check input {
+  width: auto;
+  flex-shrink: 0;
+}
+
+.pw-entry-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}

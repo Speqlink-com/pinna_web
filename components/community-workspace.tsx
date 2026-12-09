@@ -23,6 +23,8 @@ import { api } from "@/lib/api";
 import type { User } from "@/lib/types";
 import { ActionFeedback } from "./action-feedback";
 import { KenyaLocationFields, type Area } from "./kenya-location-fields";
+import { OversightWorkspace } from "./oversight-workspace";
+import { PreviewModule } from "./provider-workbench";
 const ProfessionalCommunity = lazy(() =>
   import("./professional-community").then((m) => ({
     default: m.ProfessionalCommunity,
@@ -159,7 +161,7 @@ export function CommunityWorkspace({
     sequence = useRef(0),
     dialog = useRef<HTMLDialogElement>(null);
   const load = useCallback(async () => {
-    if (preview || ["professionals", "events", "exchange"].includes(view)) {
+    if (preview || ["professionals", "events", "exchange", "insights"].includes(view)) {
       setLoading(false);
       return;
     }
@@ -430,7 +432,7 @@ export function CommunityWorkspace({
       <nav className="community-tabs" aria-label="Community sections">
         {[
           ...tabs,
-          ...(admin ? ([["moderation", "Moderation"]] as const) : []),
+          ...(admin ? ([["moderation", "Moderation"],["insights","Community themes"]] as const) : []),
         ].map(([id, name]) => (
           <button
             key={id}
@@ -441,7 +443,7 @@ export function CommunityWorkspace({
           </button>
         ))}
       </nav>
-      {["events", "exchange"].includes(view) ? (
+      {view==="insights"&&admin?(preview?<PreviewModule title="Community themes" description="Public themes require at least five distinct contributors; private groups, rooms and cases are excluded." columns={["Community","Topic","Posts","Contributors"]} />:<OversightWorkspace user={user} section="insights" />):["events", "exchange"].includes(view) ? (
         <Suspense fallback={<p role="status">Loading community resources…</p>}>
           <CommunityResources
             key={view}

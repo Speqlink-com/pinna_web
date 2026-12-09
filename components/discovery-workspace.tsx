@@ -1,6 +1,6 @@
 "use client";
 import { KenyaLocationFields } from "./kenya-location-fields";
-import { categoryLabel } from "@/lib/service-categories";
+import { categoryLabel, categoryCapabilities } from "@/lib/service-categories";
 import {
   useCallback,
   useEffect,
@@ -85,7 +85,7 @@ const distance = (p: Provider) =>
 const money = (s: Provider["services"][number]) =>
   s.price == null
     ? "Request a quote"
-    : `${s.priceType === "from" ? "From " : ""}KES ${s.price.toLocaleString("en-KE")}`;
+    : s.maximumPrice!=null&&s.maximumPrice>s.price ? `KES ${s.price.toLocaleString("en-KE")} – ${s.maximumPrice.toLocaleString("en-KE")}` : `${s.priceType === "from" ? "From " : ""}KES ${s.price.toLocaleString("en-KE")}`;
 function ServiceIcon({
   category,
   size = 22,
@@ -1291,6 +1291,7 @@ export function Discovery({
               <a className="desk-button" href={`tel:${details.phone}`}>
                 Call
               </a>
+              {[["customerCare","Customer care"],["bookings","Bookings"],["reception","Reception"],["whatsapp","WhatsApp"]].map(([key,label])=>{const phone=details.directory_contacts?.[key];return phone&&/^\+[1-9][0-9]{7,14}$/.test(phone)?<a className="desk-button" key={key} href={key==="whatsapp"?`https://wa.me/${phone.slice(1)}`:`tel:${phone}`} target={key==="whatsapp"?"_blank":undefined} rel={key==="whatsapp"?"noreferrer":undefined}>{label}</a>:null;})}
               {details.latitude != null && details.longitude != null && (
                 <a
                   className="desk-button"
@@ -1304,10 +1305,10 @@ export function Discovery({
               <ShareService portfolioId={details.id} />
             </div>
             <div className="discovery-detail-facts">
-              <div>
+              {categoryCapabilities(details.category,details.category_details).insurance&&<div>
                 <strong>Accepted insurance</strong>
                 <p>{details.insurance.join(", ") || "Ask provider"}</p>
-              </div>
+              </div>}
               <div>
                 <strong>{availabilityLabel(details).label}</strong>
                 <p>{availabilityLabel(details).detail}</p>
@@ -1325,6 +1326,9 @@ export function Discovery({
               <div className="discovery-detail-service" key={s.id ?? s.name}>
                 <div>
                   <strong>{s.name}</strong>
+                  {s.description&&<p>{s.description}</p>}
+                  {(s.strength||s.dosageForm||s.brand)&&<small>{[s.brand,s.strength,s.dosageForm].filter(Boolean).join(" · ")}</small>}
+                  {s.serviceTime&&<small>{s.serviceTime}</small>}
                   <span>
                     {s.inStock === false
                       ? "Out of stock"

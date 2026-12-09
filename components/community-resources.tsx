@@ -35,6 +35,7 @@ import {
   type RequestReceipt,
 } from "@/lib/community-resources";
 import { ActionFeedback } from "./action-feedback";
+import { ResourceAttachments } from "./resource-attachments";
 
 function blank(kind: ResourceKind): ResourceDraft {
   return {
@@ -143,7 +144,9 @@ export function CommunityResources({
     }
   }, []);
   const [initialDraft, setInitialDraft] = useState("");
+  const [attachmentDirty, setAttachmentDirty] = useState(false);
   const dirty = Boolean(
+    attachmentDirty ||
     (draft && JSON.stringify(draft) !== initialDraft) ||
     note.trim() ||
     reason.trim(),
@@ -1237,6 +1240,22 @@ export function CommunityResources({
               <span>By {r.owner_name}</span>
             </div>
             <p className="resource-body">{r.body}</p>
+            {!preview && r.kind === "DONATION" && (
+              <ResourceAttachments
+                resourceId={r.id}
+                revision={r.revision}
+                status={r.status}
+                owner={r.owner_id === user.id}
+                onBusy={setBusy}
+                onDirty={setAttachmentDirty}
+                onChanged={async () => {
+                  const fresh = await fetchDetail(r.id);
+                  setDetail(fresh.result);
+                  setRequests(fresh.requests.requests);
+                  await load();
+                }}
+              />
+            )}
             <dl className="resource-facts">
               {r.details.type === "EVENT" ? (
                 <>
@@ -1436,10 +1455,10 @@ export function CommunityResources({
                       onChange={(e) => setChecked(e.target.checked)}
                     />
                     <span>
-                      I reviewed the full listing, safety and condition notes,
-                      dates, venue and information link where supplied. It meets
-                      the free, non-regulated Community rules for the selected
-                      decision.
+                      I downloaded and reviewed every attachment and checked the
+                      full listing, safety and condition notes, dates, venue and
+                      information link where supplied. It meets the free,
+                      non-regulated Community rules for the selected decision.
                     </span>
                   </label>
                   <button

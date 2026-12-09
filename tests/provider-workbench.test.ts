@@ -584,3 +584,146 @@ test("service-only businesses receive service fields without product, stock or a
     await unmount(root, node);
   }
 });
+
+test("connected catalogue editing preserves identity, stock threshold and medicine fields", async () => {
+  const { ProviderEntryDesigner } =
+    await import("../components/provider-entry-designer");
+  const { root, node } = mount();
+  const saved: unknown[] = [];
+  let finishSave!: () => void;
+  const savePending = new Promise<void>((resolve) => {
+    finishSave = resolve;
+  });
+  try {
+    await act(async () =>
+      root.render(
+        createElement(ProviderEntryDesigner, {
+          category: "Pharmacy / chemist",
+          business: "Synthetic pharmacy",
+          onBack: () => {},
+          onDirty: () => {},
+          entry: {
+            id: "medicine-1",
+            name: "Synthetic medicine",
+            section: "MEDICINE",
+            kind: "product",
+            description: "Exact supplier label details",
+            strength: "10 mg",
+            dosageForm: "Tablet",
+            supplyCategory: "PRESCRIPTION",
+            price: 100,
+            maximumPrice: 150,
+            priceType: "from",
+            sku: "SKU-1",
+            unit: "pack",
+            lowStockThreshold: 7,
+          },
+          onSave: async (entry) => {
+            saved.push(entry);
+            await savePending;
+          },
+        }),
+      ),
+    );
+    await act(async () =>
+      node
+        .querySelector("form")!
+        .dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+    const save = [...node.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Save catalogue entry"),
+    );
+    assert.ok(save);
+    await act(async () => save.click());
+    assert.equal(saved.length, 1);
+    assert.equal(
+      node.querySelector<HTMLFieldSetElement>(".pw-entry-fieldset")?.disabled,
+      true,
+    );
+    assert.ok(
+      [
+        ...node.querySelectorAll<HTMLButtonElement>(".pw-kind-tabs button"),
+      ].every((b) => b.disabled),
+    );
+    assert.match(node.textContent ?? "", /Saving catalogue entry/);
+    await act(async () => finishSave());
+    assert.equal(
+      node.querySelector<HTMLFieldSetElement>(".pw-entry-fieldset")?.disabled,
+      false,
+    );
+    assert.deepEqual(saved[0], {
+      id: "medicine-1",
+      name: "Synthetic medicine",
+      section: "MEDICINE",
+      kind: "product",
+      description: "Exact supplier label details",
+      strength: "10 mg",
+      dosageForm: "Tablet",
+      supplyCategory: "PRESCRIPTION",
+      price: 100,
+      maximumPrice: 150,
+      priceType: "from",
+      sku: "SKU-1",
+      unit: "pack",
+      lowStockThreshold: 7,
+      brand: "",
+      serviceTime: "",
+      serviceMinutes: null,
+      requirements: "",
+      specification: "",
+    });
+  } finally {
+    await unmount(root, node);
+  }
+});
+
+test("workspace reads hide previous business data and ignore late responses after switching", async () => {
+  const { useWorkspaceResource } =
+    await import("../lib/use-workspace-resource");
+  function Panel({ path }: { path: string }) {
+    const r = useWorkspaceResource<{ name: string }>(path);
+    return createElement(
+      "div",
+      null,
+      r.data?.name ?? (r.loading ? "Loading" : "Empty"),
+    );
+  }
+  const pending = new Map<string, (value: Response) => void>();
+  globalThis.fetch = (url) =>
+    new Promise((resolve) => pending.set(String(url), resolve));
+  const { root, node } = mount();
+  try {
+    await act(async () =>
+      root.render(createElement(Panel, { path: "portfolios/first" })),
+    );
+    await act(async () =>
+      pending.get("/api/v1/portfolios/first")!(
+        new Response(JSON.stringify({ name: "First private business" })),
+      ),
+    );
+    assert.match(node.textContent ?? "", /First private business/);
+    await act(async () =>
+      root.render(createElement(Panel, { path: "portfolios/second" })),
+    );
+    assert.doesNotMatch(node.textContent ?? "", /First private business/);
+    await act(async () =>
+      root.render(createElement(Panel, { path: "portfolios/third" })),
+    );
+    await act(async () =>
+      pending.get("/api/v1/portfolios/second")!(
+        new Response(JSON.stringify({ name: "Late private data" })),
+      ),
+    );
+    assert.doesNotMatch(node.textContent ?? "", /Late private data/);
+    await act(async () =>
+      pending.get("/api/v1/portfolios/third")!(
+        new Response(JSON.stringify({ name: "Third business" })),
+      ),
+    );
+    assert.match(node.textContent ?? "", /Third business/);
+  } finally {
+    await unmount(root, node);
+  }
+});

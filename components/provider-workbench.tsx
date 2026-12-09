@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -26,7 +26,11 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { ClientDetail, ClientPortfolio } from "@/lib/client-types";
+import type {
+  ClientDetail,
+  ClientPortfolio,
+  ClientService,
+} from "@/lib/client-types";
 import { portfolioTypes } from "@/lib/types";
 import type { DashboardData, User } from "@/lib/types";
 import { categoryCapabilities, categoryLabel } from "@/lib/service-categories";
@@ -44,6 +48,15 @@ import { LocationOperations } from "./location-operations";
 import { CoordinationWorkspace } from "./coordination-workspace";
 import { ProviderTeam } from "./provider-team";
 import { ActionFeedback } from "./action-feedback";
+import {
+  BranchWorkspace,
+  ProviderAccessPanel,
+  OwnershipRequests,
+} from "./provider-management";
+import { OversightWorkspace } from "./oversight-workspace";
+import { BillingWorkspace } from "./billing-workspace";
+import { PrescriptionWorkspace } from "./prescription-workspace";
+import { FacilityWorkspace } from "./facility-workspace";
 
 function previewDetail(data: DashboardData, id: string): ClientDetail | null {
   const row = data.portfolios.find((p) => p.id === id);
@@ -229,7 +242,11 @@ export function ProviderWorkbench({
     [historyQuery, setHistoryQuery] = useState(""),
     [historyType, setHistoryType] = useState("all"),
     [event, setEvent] = useState<ClientDetail["history"][number] | null>(null);
-  const [showAbout, setShowAbout] = useState(false);
+  const [showAbout, setShowAbout] = useState(false),
+    [catalogueSaving, setCatalogueSaving] = useState(false);
+  const cataloguePending = useRef(false);
+  const [editingEntry, setEditingEntry] = useState<ClientService | null>(null),
+    [notice, setNotice] = useState("");
   const panel = useRef<HTMLDivElement>(null),
     dirtyRef = useRef(false);
   useUnsavedChanges(dirty);
@@ -305,19 +322,50 @@ export function ProviderWorkbench({
       active = false;
     };
   }, [id, preview, retry]);
-  function changeDirty(value: boolean) {
-    dirtyRef.current = value;
-    setDirty(value);
-  }
+  const dirtySources = useRef<Record<string, boolean>>({});
+  const updateDirty = useCallback((source: string, value: boolean) => {
+    dirtySources.current[source] = value;
+    const any = Object.values(dirtySources.current).some(Boolean);
+    dirtyRef.current = any;
+    setDirty(any);
+  }, []);
+  const changeDirty = useCallback(
+    (value: boolean) => updateDirty("entry", value),
+    [updateDirty],
+  );
+  const branchDirty = useCallback(
+    (value: boolean) => updateDirty("branches", value),
+    [updateDirty],
+  );
+  const roleDirty = useCallback(
+    (value: boolean) => updateDirty("roles", value),
+    [updateDirty],
+  );
+  const ownershipDirty = useCallback(
+    (value: boolean) => updateDirty("ownership", value),
+    [updateDirty],
+  );
+  const prescriptionDirty = useCallback(
+    (value: boolean) => updateDirty("prescriptions", value),
+    [updateDirty],
+  );
+
   function leave() {
+    if (cataloguePending.current) return false;
     return (
       !dirtyRef.current ||
       window.confirm("Discard the unsaved changes in this business workspace?")
     );
   }
-  function navigate(next: ProviderTab) {
-    if (next === tab || !leave()) return;
+  function navigate(next: ProviderTab, entry: ClientService | null = null) {
+    if (
+      (next === tab && (next !== "add" || editingEntry?.id === entry?.id)) ||
+      !leave()
+    )
+      return;
+    dirtySources.current = {};
     changeDirty(false);
+    setEditingEntry(next === "add" ? entry : null);
     setTab(next);
     setEvent(null);
     setQuery("");
@@ -330,7 +378,10 @@ export function ProviderWorkbench({
   }
   function choose(next: string) {
     if (!leave()) return;
+    dirtySources.current = {};
     changeDirty(false);
+    setEditingEntry(null);
+    setNotice("");
     if (!preview) {
       setLoading(true);
       setDetail(null);
@@ -373,8 +424,12 @@ export function ProviderWorkbench({
         (kind === "service"
           ? (s.kind ?? "service") === "service"
           : kind === "unclassified"
-            ? s.kind === "product"
-            : false),
+            ? s.kind === "product" && !s.section
+            : kind === "medicine"
+              ? s.section === "MEDICINE"
+              : kind === "nonpharm"
+                ? s.section === "PRODUCT"
+                : false),
     )
     .filter((s) =>
       `${s.name} ${s.sku ?? ""}`.toLowerCase().includes(query.toLowerCase()),
@@ -429,6 +484,7 @@ export function ProviderWorkbench({
           Working business
           <select
             aria-label="Working business"
+            disabled={catalogueSaving}
             value={id}
             onChange={(e) => choose(e.target.value)}
           >
@@ -466,9 +522,12 @@ export function ProviderWorkbench({
         message={
           preview
             ? "Design preview · Fictional businesses. No changes are sent to the server."
-            : undefined
+            : notice || undefined
         }
-        onDismiss={() => setError("")}
+        onDismiss={() => {
+          setError("");
+          setNotice("");
+        }}
         onRetry={() => {
           setLoading(true);
           setRetry((r) => r + 1);
@@ -689,8 +748,9 @@ export function ProviderWorkbench({
                     <p className="pw-inline-note">
                       Existing products are listed under Unclassified products.
                       They are not automatically identified as medicines or
-                      equipment. Detailed classification will be available with
-                      the next catalogue update.
+                      equipment. Add typed entries through Add product /
+                      service, and classify historical products only after
+                      checking their details.
                     </p>
                   )}
                   <div className="pw-toolbar">
@@ -762,13 +822,13 @@ export function ProviderWorkbench({
                                 </strong>
                               </td>
                               <td>
-                                <Link
+                                <button
                                   className="pw-inline-link"
-                                  href={edit("services")}
+                                  onClick={() => navigate("add", s)}
                                 >
                                   Edit details & charges{" "}
                                   <ArrowUpRight size={14} />
-                                </Link>
+                                </button>
                               </td>
                             </tr>
                           ))}
@@ -818,11 +878,63 @@ export function ProviderWorkbench({
                 </section>
               ) : activeTab === "add" ? (
                 <ProviderEntryDesigner
-                  key={id}
+                  key={`${id}:${editingEntry?.id ?? "new"}`}
+                  entry={editingEntry}
                   category={p.category}
                   business={p.name}
                   onBack={() => navigate("catalogue")}
                   onDirty={changeDirty}
+                  onSave={
+                    preview
+                      ? undefined
+                      : async (entry) => {
+                          if (cataloguePending.current)
+                            throw Error("An entry is already being saved.");
+                          cataloguePending.current = true;
+                          setCatalogueSaving(true);
+                          try {
+                            const result = await api<{
+                              portfolio: ClientPortfolio;
+                            }>(`portfolios/${id}/catalogue`, {
+                              revision: p.revision,
+                              services: entry.id
+                                ? p.services.map((s) =>
+                                    s.id === entry.id ? entry : s,
+                                  )
+                                : [...p.services, entry],
+                              insurance: p.insurance,
+                              insuranceProviderIds:
+                                p.insurance_provider_ids ?? [],
+                              insurancePlanIds: p.insurance_plan_ids ?? [],
+                            });
+                            setDetail((current) =>
+                              current
+                                ? { ...current, portfolio: result.portfolio }
+                                : current,
+                            );
+                            cataloguePending.current = false;
+                            changeDirty(false);
+                            setRetry((n) => n + 1);
+                            navigate("catalogue");
+                            setNotice(
+                              entry.id
+                                ? "Catalogue entry updated."
+                                : "Catalogue entry saved.",
+                            );
+                            setKind(
+                              entry.section === "MEDICINE"
+                                ? "medicine"
+                                : entry.section === "PRODUCT"
+                                  ? "nonpharm"
+                                  : "service",
+                            );
+                            setPage(0);
+                          } finally {
+                            cataloguePending.current = false;
+                            setCatalogueSaving(false);
+                          }
+                        }
+                  }
                 />
               ) : activeTab === "inventory" ? (
                 preview ? (
@@ -879,131 +991,142 @@ export function ProviderWorkbench({
                         </p>
                       </div>
                     </header>
-                    <div className="pw-branch-layout">
-                      <div className="pw-branch-card">
-                        <Building2 size={25} />
-                        <div>
-                          <h3>{p.name}</h3>
-                          <p>
-                            {p.address} · {p.county}
+                    {preview && (
+                      <>
+                        <div className="pw-branch-layout">
+                          <div className="pw-branch-card">
+                            <Building2 size={25} />
+                            <div>
+                              <h3>{p.name}</h3>
+                              <p>
+                                {p.address} · {p.county}
+                              </p>
+                              <span className="pw-tag">
+                                Current registered location
+                              </span>
+                            </div>
+                            <Link
+                              className="pw-inline-link"
+                              href={edit("location")}
+                            >
+                              Location details ↗
+                            </Link>
+                          </div>
+                          <div className="pw-inline-note">
+                            <strong>
+                              Branch registration is not available yet.
+                            </strong>
+                            <p>
+                              Your current portfolios remain separate
+                              registrations. Parent/branch relationships and
+                              shared organization controls will be connected in
+                              the next phase.
+                            </p>
+                            <button className="pw-button quiet" disabled>
+                              Register a branch
+                            </button>
+                            <Link
+                              href={
+                                preview
+                                  ? "/preview/business?section=portfolios&create=1"
+                                  : "/dashboard/portfolios?create=1"
+                              }
+                            >
+                              Register an independent business instead →
+                            </Link>
+                          </div>
+                        </div>
+                        <details className="pw-branch-designer">
+                          <summary>Preview branch registration fields</summary>
+                          <p className="pw-inline-note">
+                            Layout preview. Branch submission and organization
+                            linking are not enabled.
                           </p>
-                          <span className="pw-tag">
-                            Current registered location
-                          </span>
-                        </div>
-                        <Link
-                          className="pw-inline-link"
-                          href={edit("location")}
-                        >
-                          Location details ↗
-                        </Link>
-                      </div>
-                      <div className="pw-inline-note">
-                        <strong>
-                          Branch registration is not available yet.
-                        </strong>
-                        <p>
-                          Your current portfolios remain separate registrations.
-                          Parent/branch relationships and shared organization
-                          controls will be connected in the next phase.
-                        </p>
-                        <button className="pw-button quiet" disabled>
-                          Register a branch
-                        </button>
-                        <Link
-                          href={
-                            preview
-                              ? "/preview/business?section=portfolios&create=1"
-                              : "/dashboard/portfolios?create=1"
-                          }
-                        >
-                          Register an independent business instead →
-                        </Link>
-                      </div>
-                    </div>
-                    <details className="pw-branch-designer">
-                      <summary>Preview branch registration fields</summary>
-                      <p className="pw-inline-note">
-                        Layout preview. Branch submission and organization
-                        linking are not enabled.
-                      </p>
-                      <fieldset disabled className="pw-record-form">
-                        <div className="pw-field-grid">
-                          <label>
-                            Parent organization
-                            <input value={p.name} readOnly />
-                          </label>
-                          <label>
-                            Provider category
-                            <input value={categoryLabel(p.category)} readOnly />
-                          </label>
-                          <label>
-                            Branch name
-                            <input placeholder="Name for this site" />
-                          </label>
-                          <label>
-                            Branch contact phone
-                            <input type="tel" />
-                          </label>
-                          <label>
-                            Branch email
-                            <input type="email" />
-                          </label>
-                          <label>
-                            County
-                            <input placeholder="Choose county" />
-                          </label>
-                          <label>
-                            Constituency
-                            <input placeholder="Choose constituency" />
-                          </label>
-                          <label>
-                            Ward
-                            <input placeholder="Choose ward" />
-                          </label>
-                          <label>
-                            Subcounty · optional
-                            <input />
-                          </label>
-                          <label>
-                            Estate / locality
-                            <input />
-                          </label>
-                        </div>
-                        <label>
-                          Physical address
-                          <input />
-                        </label>
-                        <div className="pw-field-grid">
-                          <label>
-                            Latitude
-                            <input type="number" step="any" />
-                          </label>
-                          <label>
-                            Longitude
-                            <input type="number" step="any" />
-                          </label>
-                          <label>
-                            Branch permit reference
-                            <input />
-                          </label>
-                          <label>
-                            Private evidence
-                            <input
-                              type="file"
-                              accept="application/pdf,image/png,image/jpeg,image/webp"
-                            />
-                          </label>
-                        </div>
-                        <label>
-                          Branch description
-                          <textarea rows={3} />
-                        </label>
-                        <button className="pw-button primary">
-                          Submit branch for review
-                        </button>
-                      </fieldset>
-                    </details>
+                          <fieldset disabled className="pw-record-form">
+                            <div className="pw-field-grid">
+                              <label>
+                                Parent organization
+                                <input value={p.name} readOnly />
+                              </label>
+                              <label>
+                                Provider category
+                                <input
+                                  value={categoryLabel(p.category)}
+                                  readOnly
+                                />
+                              </label>
+                              <label>
+                                Branch name
+                                <input placeholder="Name for this site" />
+                              </label>
+                              <label>
+                                Branch contact phone
+                                <input type="tel" />
+                              </label>
+                              <label>
+                                Branch email
+                                <input type="email" />
+                              </label>
+                              <label>
+                                County
+                                <input placeholder="Choose county" />
+                              </label>
+                              <label>
+                                Constituency
+                                <input placeholder="Choose constituency" />
+                              </label>
+                              <label>
+                                Ward
+                                <input placeholder="Choose ward" />
+                              </label>
+                              <label>
+                                Subcounty · optional
+                                <input />
+                              </label>
+                              <label>
+                                Estate / locality
+                                <input />
+                              </label>
+                            </div>
+                            <label>
+                              Physical address
+                              <input />
+                            </label>
+                            <div className="pw-field-grid">
+                              <label>
+                                Latitude
+                                <input type="number" step="any" />
+                              </label>
+                              <label>
+                                Longitude
+                                <input type="number" step="any" />
+                              </label>
+                              <label>
+                                Branch permit reference
+                                <input />
+                              </label>
+                              <label>
+                                Private evidence
+                                <input
+                                  type="file"
+                                  accept="application/pdf,image/png,image/jpeg,image/webp"
+                                />
+                              </label>
+                            </div>
+                            <label>
+                              Branch description
+                              <textarea rows={3} />
+                            </label>
+                            <button className="pw-button primary">
+                              Submit branch for review
+                            </button>
+                          </fieldset>
+                        </details>
+                      </>
+                    )}
+                    {!preview && (
+                      <BranchWorkspace portfolio={p} onDirty={branchDirty} />
+                    )}
                   </section>
                   <section className="pw-panel">
                     <h2>
@@ -1369,37 +1492,48 @@ export function ProviderWorkbench({
                   ) : (
                     <ProviderTeam key={id} user={user} initialLocationId={id} />
                   )}
-                  <section className="pw-panel">
-                    <h2>Custom roles & organization control</h2>
-                    <p>
-                      Existing staff access uses Operations, Messages and
-                      Requests scopes. Expanded professional roles and ownership
-                      transfer are not connected yet.
-                    </p>
-                    <fieldset disabled className="pw-record-form">
-                      <div className="pw-field-grid">
-                        <label>
-                          Custom role name
-                          <input placeholder="Role for a specific responsibility" />
-                        </label>
-                        <label>
-                          Transfer ownership to
-                          <input
-                            type="email"
-                            placeholder="Verified account email"
-                          />
-                        </label>
-                      </div>
-                      <div className="pw-inline-actions">
-                        <button className="pw-button quiet">
-                          Create custom role
-                        </button>
-                        <button className="pw-button quiet">
-                          Start ownership review
-                        </button>
-                      </div>
-                    </fieldset>
-                  </section>
+                  {preview ? (
+                    <section className="pw-panel">
+                      <h2>Custom roles & organization control</h2>
+                      <p>
+                        Existing staff access uses Operations, Messages and
+                        Requests scopes. Expanded professional roles and
+                        ownership transfer are not connected yet.
+                      </p>
+                      <fieldset disabled className="pw-record-form">
+                        <div className="pw-field-grid">
+                          <label>
+                            Custom role name
+                            <input placeholder="Role for a specific responsibility" />
+                          </label>
+                          <label>
+                            Transfer ownership to
+                            <input
+                              type="email"
+                              placeholder="Verified account email"
+                            />
+                          </label>
+                        </div>
+                        <div className="pw-inline-actions">
+                          <button className="pw-button quiet">
+                            Create custom role
+                          </button>
+                          <button className="pw-button quiet">
+                            Start ownership review
+                          </button>
+                        </div>
+                      </fieldset>
+                    </section>
+                  ) : (
+                    <>
+                      <ProviderAccessPanel portfolio={p} onDirty={roleDirty} />
+                      <OwnershipRequests
+                        user={user}
+                        portfolio={p}
+                        onDirty={ownershipDirty}
+                      />
+                    </>
+                  )}
                 </>
               ) : activeTab === "delivery" ? (
                 <section className="pw-panel">
@@ -1452,6 +1586,12 @@ export function ProviderWorkbench({
                     </Link>
                   </div>
                 </section>
+              ) : activeTab === "prescriptions" && !preview ? (
+                <PrescriptionWorkspace
+                  userId={user.id}
+                  portfolioId={id}
+                  onDirty={prescriptionDirty}
+                />
               ) : activeTab === "prescriptions" ? (
                 <PendingWorkflow
                   title="Prescription inquiry inbox"
@@ -1473,6 +1613,8 @@ export function ProviderWorkbench({
                   ]}
                   note="Prescription intake and review are not connected yet. Use existing Messages for general service coordination; prescription uploads and dispensing decisions are unavailable here."
                 />
+              ) : activeTab === "incoming" && !preview ? (
+                <FacilityWorkspace facilityId={id} />
               ) : activeTab === "incoming" ? (
                 <PendingWorkflow
                   title="Incoming ambulances & facility handover"
@@ -1512,6 +1654,14 @@ export function ProviderWorkbench({
                     workflow.
                   </div>
                 </section>
+              ) : activeTab === "plans" && !preview ? (
+                <BillingWorkspace user={user} portfolioId={id} />
+              ) : activeTab === "performance" && !preview ? (
+                <OversightWorkspace
+                  user={user}
+                  section="performance"
+                  portfolioId={id}
+                />
               ) : activeTab === "performance" ? (
                 <section className="pw-panel">
                   <span className="pw-eyebrow">BUSINESS INSIGHTS</span>

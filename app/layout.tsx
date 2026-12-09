@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { WorkspaceInstall } from "@/components/workspace-install";
 import localFont from "next/font/local";
 import "./globals.css";
 import "./premium.css";
@@ -54,7 +55,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <WorkspaceInstall />
+      </body>
     </html>
   );
 }

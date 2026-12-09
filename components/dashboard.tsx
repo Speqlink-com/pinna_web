@@ -3,6 +3,7 @@ import { ProviderWorkbench } from "./provider-workbench";
 import { ProviderGuide } from "./provider-guide";
 import { RecordsWorkspace } from "./records-workspace";
 import { ReferenceWorkspace } from "./reference-workspace";
+import { OwnershipRequests } from "./provider-management";
 import { useSearchParams } from "next/navigation";
 import { categoryLabel } from "@/lib/service-categories";
 import { CommunityWorkspace } from "./community-workspace";
@@ -215,6 +216,12 @@ export function Dashboard({
         { key: "intelligence", label: "Intelligence review", icon: FileCheck2 },
         { key: "surveillance", label: "Surveillance", icon: MapPin },
         { key: "reports", label: "Platform reports", icon: LayoutGrid },
+        { key: "billing", label: "Billing review", icon: Building2 },
+        {
+          key: "prescription-review",
+          label: "Pharmacy reviewers",
+          icon: ShieldCheck,
+        },
         { key: "concerns", label: "Report a concern", icon: AlertCircle },
         ...(user.role === "SUPER_ADMIN"
           ? [
@@ -299,6 +306,7 @@ export function Dashboard({
   const titles: Record<string, string> = {
     "provider-help": "Provider guide",
     prescriptions: isBusiness ? "Prescription inbox" : "Prescriptions",
+    "prescription-review": "Pharmacy reviewer access",
     intelligence: "Intelligence review",
     surveillance: "Surveillance",
     reports: "Platform reports",
@@ -340,7 +348,25 @@ export function Dashboard({
   async function logout() {
     setBusy(true);
     try {
-      if (!preview) await api("auth/logout", {});
+      if (!preview) {
+        try {
+          const registration =
+            "serviceWorker" in navigator
+              ? await navigator.serviceWorker.getRegistration("/")
+              : undefined;
+          const subscription =
+            await registration?.pushManager.getSubscription();
+          if (subscription) {
+            await api("push/subscriptions/revoke", {
+              endpoint: subscription.endpoint,
+            });
+            await subscription.unsubscribe();
+          }
+        } catch {
+          /* Signing out must remain available if browser push is offline. */
+        }
+        await api("auth/logout", {});
+      }
       window.location.assign("/sign-in");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign out failed. Try again.");
@@ -663,6 +689,8 @@ export function Dashboard({
                   "reports",
                   "entities",
                   "audit",
+                  "billing",
+                  "prescription-review",
                 ].includes(section)) ||
               (user.role === "USER" && section === "prescriptions") ? (
                 <ReferenceWorkspace
@@ -692,7 +720,11 @@ export function Dashboard({
                   section={section}
                 />
               ) : section === "records" && !isAdmin ? (
-                <RecordsWorkspace business={isBusiness} preview={preview} />
+                <RecordsWorkspace
+                  business={isBusiness}
+                  preview={preview}
+                  user={user}
+                />
               ) : section === "community" ? (
                 <CommunityWorkspace user={user} preview={preview} />
               ) : ["network", "referrals"].includes(section) && !isAdmin ? (
@@ -712,10 +744,13 @@ export function Dashboard({
               ) : !preview &&
                 ["staff", "locations"].includes(section) &&
                 isBusiness ? (
-                <ProviderTeam
-                  user={user}
-                  operations={section === "locations"}
-                />
+                <>
+                  <ProviderTeam
+                    user={user}
+                    operations={section === "locations"}
+                  />
+                  {section === "staff" && <OwnershipRequests user={user} />}
+                </>
               ) : !preview && section === "insurance" && isAdmin ? (
                 <InsuranceAdmin />
               ) : isBusiness && section === "overview" ? (

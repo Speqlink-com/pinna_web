@@ -396,6 +396,7 @@ export function ServiceRequests({ user }: { user: User }) {
                   <p>
                     {date(r.starts_at)} – {date(r.ends_at!)} EAT
                   </p>
+                  {["CONFIRMED", "CANCELLED"].includes(r.appointment_state) && <a className="button secondary" href={`/api/v1/requests/${r.id}/calendar`} download>Download calendar {r.appointment_state === "CANCELLED" ? "cancellation" : "appointment"}</a>}
                   {r.appointment_state === "PROPOSED" && (
                     <p>
                       Awaiting customer confirmation. Proposal expires{" "}

@@ -18,7 +18,7 @@ async function handle(request: NextRequest, context: Context) {
     if (request.method !== "GET") {
       checkOrigin(request);
       const upload =
-        /^(?:portfolios\/[a-f0-9-]{36}\/documents|documents)\/upload$/i.test(
+        /^(?:portfolios\/[a-f0-9-]{36}\/documents|documents|community\/resources\/[a-f0-9-]{36}\/attachments)\/upload$/i.test(
           path,
         );
       const catalogue =

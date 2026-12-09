@@ -1,4 +1,4 @@
-import { categoryLabel } from "@/lib/service-categories";
+import { categoryLabel, categoryCapabilities } from "@/lib/service-categories";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { backendFetch } from "@/lib/server/backend";
@@ -38,10 +38,12 @@ export default async function ProviderPage({
         </p>
         <p>{p.address}</p>
         <p>{p.description}</p>
-        <p>
-          Accepted insurance: {p.insurance.join(", ") || "Ask the provider"}.
-          Confirm your exact plan and coverage.
-        </p>
+        {categoryCapabilities(p.category, p.category_details).insurance && (
+          <p>
+            Accepted insurance: {p.insurance.join(", ") || "Ask the provider"}.
+            Confirm your exact plan and coverage.
+          </p>
+        )}
         <div className="client-inline-actions">
           <a className="button secondary" href={`tel:${p.phone}`}>
             Call provider
@@ -52,6 +54,13 @@ export default async function ProviderPage({
           >
             Enquire or book
           </Link>
+          {Object.entries(p.directory_contacts ?? {})
+            .filter(([, phone]) => phone && phone !== p.phone)
+            .map(([label, phone]) => (
+              <a className="button secondary" key={label} href={`tel:${phone}`}>
+                Call {label.replaceAll("_", " ")}
+              </a>
+            ))}
           <ShareService portfolioId={id} />
         </div>
         <h2>Services & listed prices</h2>
@@ -62,10 +71,19 @@ export default async function ProviderPage({
             className={`shared-offering ${s.id === offering ? "highlighted" : ""}`}
           >
             <h3>{s.name}</h3>
+            {s.description && <p>{s.description}</p>}
+            {(s.strength || s.dosageForm || s.brand) && (
+              <p>
+                {[s.brand, s.strength, s.dosageForm]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
+            {s.serviceTime && <p>{s.serviceTime}</p>}
             <strong>
               {s.price == null
                 ? "Request a quote"
-                : `${s.priceType === "from" ? "From " : ""}KES ${s.price.toLocaleString()}`}
+                : `${s.maximumPrice != null && s.maximumPrice > s.price ? `KES ${s.price.toLocaleString()} – ${s.maximumPrice.toLocaleString()}` : `${s.priceType === "from" ? "From " : ""}KES ${s.price.toLocaleString()}`}`}
             </strong>
             <ShareService portfolioId={id} offeringId={s.id} />
           </article>

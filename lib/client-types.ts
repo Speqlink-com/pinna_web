@@ -40,10 +40,23 @@ export type ClientService = {
   name: string;
   price: number | null;
   priceType: "fixed" | "from" | "quote";
+  section?: "SERVICE" | "MEDICINE" | "PRODUCT" | null;
+  description?: string;
+  brand?: string;
+  strength?: string;
+  dosageForm?: string;
+  supplyCategory?: "" | "OTC" | "PRESCRIPTION" | "PROFESSIONAL_ONLY";
+  serviceMinutes?: number | null;
+  serviceTime?: string;
+  requirements?: string;
+  specification?: string;
+  maximumPrice?: number | null;
 };
 export type ClientPortfolio = Omit<Portfolio, "services"> & {
   owner_id: string;
   estate?: string;
+  parent_portfolio_id?: string | null;
+  directory_contacts?: Record<string,string>;
   insurance_provider_ids?: string[];
   insurance_plan_ids?: string[];
   owner_name?: string;

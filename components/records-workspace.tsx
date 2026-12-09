@@ -10,6 +10,8 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import { PersonalWorkspace } from "./personal-workspace";
+import { PrivateRecordPanel } from "./private-record-panel";
+import { PrescriptionWorkspace } from "./prescription-workspace";
 const sections = [
   {
     id: "records",
@@ -45,11 +47,16 @@ const sections = [
 export function RecordsWorkspace({
   business = false,
   preview = false,
+  user,
 }: {
   business?: boolean;
   preview?: boolean;
+  user?: { id: string };
 }) {
   const [tab, setTab] = useState("records");
+  const [dirty, setDirty] = useState(false);
+  const [rxDirty, setRxDirty] = useState(false),
+    [rxOpen, setRxOpen] = useState(false);
   const current = sections.find((s) => s.id === tab)!;
   return (
     <section className="records-design-workspace pw-support-page">
@@ -63,7 +70,22 @@ export function RecordsWorkspace({
       </header>
       <nav className="pw-record-tabs" aria-label="Health record sections">
         {sections.map(({ id, label, detail, Icon }) => (
-          <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+          <button
+            key={id}
+            aria-pressed={tab === id}
+            onClick={() => {
+              if (id === tab) return;
+              if (
+                !(dirty || rxDirty) ||
+                window.confirm("Discard unsaved private-record changes?")
+              ) {
+                setTab(id);
+                setDirty(false);
+                setRxDirty(false);
+                setRxOpen(false);
+              }
+            }}
+          >
             <Icon size={20} />
             <span>
               <strong>{label}</strong>
@@ -72,7 +94,46 @@ export function RecordsWorkspace({
           </button>
         ))}
       </nav>
-      {tab === "records" ? (
+      {!preview ? (
+        <>
+          <PrivateRecordPanel
+            key={tab}
+            section={tab === "records" ? "medical" : tab}
+            userId={user?.id}
+            onDirty={setDirty}
+          />
+          {tab === "records" && (
+            <details className="pw-panel">
+              <summary>Private documents & service history</summary>
+              <PersonalWorkspace view="records" business={business} />
+            </details>
+          )}
+          {tab === "records" && user?.id && (
+            <details
+              className="pw-panel"
+              onToggle={(e) => {
+                if (
+                  !e.currentTarget.open &&
+                  rxDirty &&
+                  !window.confirm(
+                    "Discard unsaved prescription inquiry changes?",
+                  )
+                ) {
+                  e.currentTarget.open = true;
+                  return;
+                }
+                setRxOpen(e.currentTarget.open);
+                if (!e.currentTarget.open) setRxDirty(false);
+              }}
+            >
+              <summary>My prescription inquiries</summary>
+              {rxOpen && (
+                <PrescriptionWorkspace userId={user.id} onDirty={setRxDirty} />
+              )}
+            </details>
+          )}
+        </>
+      ) : tab === "records" ? (
         preview ? (
           <section className="pw-panel">
             <h2>Personal medical records</h2>

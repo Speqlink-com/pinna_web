@@ -69,6 +69,8 @@ export default async function PreviewPage({
       "insurance",
       "ambulances",
       "clients",
+      "billing",
+      "prescription-review",
     );
   if (!allowed.includes(section)) notFound();
   return (

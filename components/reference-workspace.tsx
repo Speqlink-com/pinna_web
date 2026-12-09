@@ -12,11 +12,19 @@ import {
 } from "lucide-react";
 import type { User } from "@/lib/types";
 import { PendingWorkflow, PreviewModule } from "./provider-workbench";
+import { OversightWorkspace } from "./oversight-workspace";
+import { BillingWorkspace } from "./billing-workspace";
+import {
+  PrescriptionWorkspace,
+  PrescriptionReviewAccess,
+} from "./prescription-workspace";
 
 const previewSections: Record<
   string,
   { title: string; description: string; columns: string[] }
 > = {
+  billing: { title:"Plans, invoices & payments", description:"Configured plans and independently verified payment references.", columns:["Invoice","Plan","Amount","Payment state","Period"] },
+  "prescription-review": { title:"Pharmacy reviewer access",description:"Independent, time-limited review authority linked to current professional credentials.",columns:["Pharmacy","Professional","Credential","Review expiry","Current access"] },
   insurance: {
     title: "Insurance catalogue",
     description:
@@ -215,12 +223,18 @@ export function ReferenceWorkspace({
   preview?: boolean;
 }) {
   const admin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+  if (section === "prescription-review" && admin && !preview)
+    return <PrescriptionReviewAccess />;
+  if (section === "prescriptions" && user.role === "USER" && !preview)
+    return <PrescriptionWorkspace userId={user.id} />;
+  if (section === "billing" && admin && !preview)
+    return <BillingWorkspace user={user} />;
   if (
     preview &&
     previewSections[section] &&
     (!["inventory", "locations", "staff"].includes(section) ||
       user.role === "BUSINESS") &&
-    (!["insurance", "ambulances", "clients"].includes(section) || admin)
+    (!["insurance", "ambulances", "clients", "billing", "prescription-review"].includes(section) || admin)
   )
     return (
       <section className="pw-support-page">
@@ -313,6 +327,7 @@ export function ReferenceWorkspace({
     (["audit", "entities"].includes(section) && user.role !== "SUPER_ADMIN")
   )
     return null;
+  if (!preview) return <OversightWorkspace user={user} section={section} />;
   return (
     <section className="pw-support-page">
       <header className="pw-help-banner">

@@ -77,7 +77,7 @@ export default async function DashboardPage({
   allowed.push("concerns");
   if (user.role === "USER") allowed.push("prescriptions");
   if (["ADMIN", "SUPER_ADMIN"].includes(user.role))
-    allowed.push("intelligence", "surveillance", "reports");
+    allowed.push("intelligence", "surveillance", "reports", "billing", "prescription-review");
   if (user.role === "SUPER_ADMIN") allowed.push("audit", "entities");
   if (!allowed.includes(section)) notFound();
   return (
