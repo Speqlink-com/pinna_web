@@ -1483,3 +1483,134 @@
   margin: 0;
   min-width: 0;
 }
+
+.service-workspace-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #cce1e4;
+}
+.service-workspace-links a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #c1dce0;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #e9f5f5, #f8fbfc);
+  color: #075d6c;
+  text-decoration: none;
+}
+.service-workspace-links a span {
+  flex: 1;
+  min-width: 0;
+}
+.service-workspace-links strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 750;
+}
+.service-workspace-links small {
+  display: block;
+  font-size: 13px;
+  color: #3a5660;
+  margin-top: 4px;
+}
+@media (max-width: 700px) {
+  .service-workspace-links {
+    grid-template-columns: 1fr;
+  }
+}
+
+.health-record-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.health-record-values div {
+  min-width: 0;
+}
+.health-record-values dt {
+  font-size: 13px;
+  font-weight: 750;
+  color: #31515b;
+}
+.health-record-values dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #172d35;
+  font-size: 15px;
+}
+.health-detailed-fields {
+  margin: 20px 0;
+}
+.health-detailed-fields summary {
+  font-weight: 750;
+  margin-bottom: 16px;
+}
+.health-detailed-fields label {
+  display: grid;
+  gap: 7px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.recorded-health-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.recorded-health-calendar > strong {
+  text-align: center;
+  font-size: 12px;
+  color: #3a5660;
+}
+.recorded-health-calendar button {
+  background: #f8fbfc;
+  border: 1px solid #d5e3e6;
+  border-radius: 9px;
+  min-height: 58px;
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  color: #163c47;
+}
+.recorded-health-calendar .recorded-day {
+  background: #e2f2f2;
+  border-color: #047b90;
+}
+.recorded-health-calendar button:disabled {
+  opacity: 0.45;
+}
+.recorded-health-calendar small {
+  font-size: 11px;
+}
+.inventory-workspace fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.inventory-workspace fieldset label {
+  display: grid;
+  gap: 7px;
+}
+@media (max-width: 700px) {
+  .health-record-values {
+    grid-template-columns: 1fr;
+  }
+  .recorded-health-calendar button {
+    min-height: 46px;
+  }
+  .recorded-health-calendar small {
+    font-size: 9px;
+  }
+}
+
+.pw-record-tabs {
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+}

@@ -21,7 +21,8 @@ import {
   Package,
   Boxes,
   Accessibility,
-  Grid2X2,
+  Users,
+  FileCheck2,
 } from "lucide-react";
 
 export const featuredServices = [
@@ -116,13 +117,6 @@ export const featuredServices = [
     artwork: "homeCare",
     detail: "Nursing & supportive care",
   },
-  {
-    name: "Other services",
-    category: "Other service",
-    Icon: Grid2X2,
-    artwork: null,
-    detail: "More ways to connect",
-  },
 ] as const;
 
 export function ServiceLaunchpad({
@@ -194,6 +188,27 @@ export function ServiceLaunchpad({
               ),
             )}
           </div>
+          <nav
+            className="service-workspace-links"
+            aria-label="Community and medical records"
+          >
+            <Link href={href("community")}>
+              <Users size={24} />
+              <span>
+                <strong>Community</strong>
+                <small>Connect, learn and support others</small>
+              </span>
+              <ArrowUpRight size={18} />
+            </Link>
+            <Link href={href("records")}>
+              <FileCheck2 size={24} />
+              <span>
+                <strong>Medical records</strong>
+                <small>Your private records, reminders and shared care</small>
+              </span>
+              <ArrowUpRight size={18} />
+            </Link>
+          </nav>
           <footer>
             <MapPin size={16} />
             <span>

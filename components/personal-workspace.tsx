@@ -7,6 +7,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import { HealthReminders } from "./health-record-tools";
 import { api } from "@/lib/api";
 import { ActionFeedback } from "./action-feedback";
 type Reminder = {
@@ -242,6 +243,7 @@ export function PersonalWorkspace({
           setMessage("");
         }}
       />
+      {view === "reminders" && <HealthReminders />}
       {view === "reminders" ? (
         <>
           <form

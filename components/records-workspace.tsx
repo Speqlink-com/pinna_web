@@ -10,6 +10,7 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import { PersonalWorkspace } from "./personal-workspace";
+import { ChildProfilePanel } from "./health-record-tools";
 import { PrivateRecordPanel } from "./private-record-panel";
 import { PrescriptionWorkspace } from "./prescription-workspace";
 const sections = [
@@ -42,6 +43,12 @@ const sections = [
     label: "Partner & family care",
     detail: "Consent & guardian profiles",
     Icon: Users,
+  },
+  {
+    id: "children",
+    label: "Add child profile",
+    detail: "Guardian-private child records",
+    Icon: Baby,
   },
 ];
 export function RecordsWorkspace({
@@ -96,12 +103,16 @@ export function RecordsWorkspace({
       </nav>
       {!preview ? (
         <>
-          <PrivateRecordPanel
-            key={tab}
-            section={tab === "records" ? "medical" : tab}
-            userId={user?.id}
-            onDirty={setDirty}
-          />
+          {tab === "children" ? (
+            <ChildProfilePanel onDirty={setDirty} />
+          ) : (
+            <PrivateRecordPanel
+              key={tab}
+              section={tab === "records" ? "medical" : tab}
+              userId={user?.id}
+              onDirty={setDirty}
+            />
+          )}
           {tab === "records" && (
             <details className="pw-panel">
               <summary>Private documents & service history</summary>

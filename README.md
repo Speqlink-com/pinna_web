@@ -56,3 +56,7 @@ Provider onboarding is verified email → mandatory security setup → register 
 
 
 Current discovery, location, Community and inbox rollout: [implementation progress](docs/IMPLEMENTATION_PROGRESS_2026-12-05.md).
+
+## Records and inventory refinement
+
+Community and Medical records follow Services in navigation; Explore services has thirteen specific categories. The [backend review and rollout notes](https://github.com/Speqlink-com/pinna_infra/blob/main/docs/RECORDS_INVENTORY_REVIEW_2026-12-12.md) cover the six record/profile areas, field-scoped sharing, reminders, attachments and inventory receipts. Deploy API schema 0017 before this web release.

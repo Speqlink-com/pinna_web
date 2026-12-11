@@ -16,6 +16,28 @@ const cookieOptions = {
   path: "/",
 };
 
+/** Only these authenticated GET endpoints return attachment bodies. */
+export function attachmentType(path: string): string | null {
+  const uuid = "[a-f0-9-]{36}";
+  if (
+    new RegExp(
+      `^(?:portfolios/${uuid}/documents/${uuid}/download|documents/${uuid}/download|prescriptions/${uuid}/original|community/resources/${uuid}/attachments/${uuid}/download|health-record-grants/${uuid}/documents/${uuid}/download)$`,
+      "i",
+    ).test(path)
+  )
+    return "application/octet-stream";
+  if (new RegExp(`^requests/${uuid}/calendar$`, "i").test(path))
+    return "text/calendar; charset=utf-8";
+  if (new RegExp(`^report-exports/${uuid}/download$`, "i").test(path))
+    return "text/csv; charset=utf-8";
+  if (
+    path === "health-records/export" ||
+    new RegExp(`^billing/invoices/${uuid}/confirmation$`, "i").test(path)
+  )
+    return "application/json; charset=utf-8";
+  return null;
+}
+
 export async function backendFetch(
   path: string,
   options: {
@@ -49,7 +71,11 @@ export async function backendFetch(
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.timeout(
-      options.evidence || path === "assistant/search" ? 30000 : 12000,
+      attachmentType(path)
+        ? 120000
+        : options.evidence || path === "assistant/search"
+          ? 30000
+          : 12000,
     ),
     headers: {
       "X-Pinna-Proxy-Key": key,
@@ -97,16 +123,13 @@ export async function proxyBackend(
         ? (request.headers.get("x-pinna-evidence") ?? undefined)
         : undefined,
   });
-  if (
-    response.ok &&
-    /^(?:portfolios\/[a-f0-9-]{36}\/documents|documents)\/[a-f0-9-]{36}\/download$/i.test(
-      path,
-    )
-  ) {
-    return new NextResponse(await response.arrayBuffer(), {
+  const contentType = request.method === "GET" ? attachmentType(path) : null;
+  if (response.ok && contentType) {
+    // Preserve streaming: never parse files as JSON or buffer whole private exports.
+    return new NextResponse(response.body, {
       status: response.status,
       headers: {
-        "Content-Type": "application/octet-stream",
+        "Content-Type": contentType,
         "Content-Disposition":
           response.headers.get("content-disposition") ?? "attachment",
         "Cache-Control": "private, no-store",

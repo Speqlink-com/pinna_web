@@ -3,6 +3,7 @@ import { proxyBackend } from "@/lib/server/backend";
 import { checkOrigin, json, Problem } from "@/lib/server/security";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 180;
 type Context = { params: Promise<{ path: string[] }> };
 async function handle(request: NextRequest, context: Context) {
   try {
@@ -24,7 +25,7 @@ async function handle(request: NextRequest, context: Context) {
       const catalogue =
         /^portfolios(?:\/[a-f0-9-]{36}(?:\/(?:catalogue|operations))?)?$/i.test(
           path,
-        );
+        ) || /^health-records(?:\/[a-f0-9-]{36})?$/i.test(path);
       const maximum = upload
         ? 3 * 1024 * 1024
         : catalogue

@@ -32,6 +32,8 @@ before(async () => {
     HTMLTextAreaElement: browser.HTMLTextAreaElement,
     HTMLDialogElement: browser.HTMLDialogElement,
     HTMLFormElement: browser.HTMLFormElement,
+    FormData: browser.FormData,
+    File: browser.File,
     Node: browser.Node,
     Event: browser.Event,
     IS_REACT_ACT_ENVIRONMENT: true,
@@ -135,7 +137,16 @@ test("Explore services exposes every supported category without View all", async
       ...node.querySelectorAll<HTMLButtonElement>(".service-launchpad-item"),
     ];
     assert.equal(buttons.length, portfolioTypes.length);
-    assert.doesNotMatch(node.textContent ?? "", /View all/);
+    assert.doesNotMatch(node.textContent ?? "", /View all|Other services/);
+    assert.deepEqual(
+      [...node.querySelectorAll(".service-workspace-links a")].map((a) =>
+        a.textContent
+          ?.trim()
+          .split(/Connect|Your private/)[0]
+          ?.trim(),
+      ),
+      ["Community", "Medical records"],
+    );
     for (const item of buttons) await act(async () => item.click());
     assert.deepEqual(new Set(chosen), new Set(portfolioTypes));
   } finally {
@@ -249,7 +260,7 @@ test("a provider without businesses leaves loading and can register; failed read
   }
 });
 
-test("all five personal record sections have reachable layouts without enabling unconnected storage", async () => {
+test("all personal record sections and child profiles have reachable layouts without enabling unconnected storage", async () => {
   let calls = 0;
   globalThis.fetch = async () => {
     calls++;
@@ -263,7 +274,7 @@ test("all five personal record sections have reachable layouts without enabling 
     const tabs = [
       ...node.querySelectorAll<HTMLButtonElement>(".pw-record-tabs button"),
     ];
-    assert.equal(tabs.length, 5);
+    assert.equal(tabs.length, 6);
     for (const tab of tabs) {
       await act(async () => tab.click());
       assert.equal(tab.getAttribute("aria-pressed"), "true");
@@ -723,6 +734,216 @@ test("workspace reads hide previous business data and ignore late responses afte
       ),
     );
     assert.match(node.textContent ?? "", /Third business/);
+  } finally {
+    await unmount(root, node);
+  }
+});
+
+test("customer and provider navigation puts Community and Medical records immediately after services", async () => {
+  const { Dashboard } = await import("../components/dashboard");
+  searchParams = new URLSearchParams();
+  for (const user of [previewUsers.customer, previewUsers.business]) {
+    const { root, node } = mount();
+    try {
+      await act(async () =>
+        root.render(
+          createElement(Dashboard, { user, section: "records", preview: true }),
+        ),
+      );
+      const items = [
+        ...node.querySelectorAll('nav[aria-label="Main navigation"] a'),
+      ].map((a) => ({
+        label: a.getAttribute("aria-label"),
+        href: a.getAttribute("href"),
+      }));
+      const serviceIndex = items.findIndex((i) =>
+        i.href?.includes(
+          `section=${user.role === "BUSINESS" ? "portfolios" : "overview"}`,
+        ),
+      );
+      assert.ok(serviceIndex >= 0);
+      assert.deepEqual(
+        items.slice(serviceIndex + 1, serviceIndex + 3).map((i) => i.label),
+        ["Community", "Medical records"],
+      );
+    } finally {
+      await unmount(root, node);
+    }
+  }
+});
+
+test("medical details and information source are submitted together without inferring clinical values", async () => {
+  const { PrivateRecordPanel } =
+    await import("../components/private-record-panel");
+  const { root, node } = mount();
+  const posts: Record<string, unknown>[] = [];
+  globalThis.fetch = async (url, options) => {
+    if (options?.method === "POST") {
+      posts.push(JSON.parse(String(options.body)));
+      return new Response(JSON.stringify({ message: "Synthetic entry saved" }));
+    }
+    const path = String(url);
+    return new Response(
+      JSON.stringify(
+        path.includes("care-dependents")
+          ? { dependents: [] }
+          : path.includes("health-record-grants")
+            ? { grants: [], nextOffset: null }
+            : { records: [], nextOffset: null },
+      ),
+    );
+  };
+  try {
+    await act(async () =>
+      root.render(
+        createElement(PrivateRecordPanel, {
+          section: "medical",
+          userId: "synthetic-owner",
+          onDirty: () => {},
+        }),
+      ),
+    );
+    await settle();
+    const form = node.querySelector<HTMLFormElement>("form.pw-record-form")!;
+    for (const [name, value] of [
+      ["title", "Synthetic allergy note"],
+      ["recordedOn", "2026-11-10"],
+      ["detail:allergySubstance", "Synthetic substance"],
+      ["detail:allergyReaction", "Owner reported observation"],
+    ])
+      form.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `[name="${name}"]`,
+      )!.value = value;
+    form.querySelector<HTMLSelectElement>('[name="source"]')!.value =
+      "TRANSCRIBED_DOCUMENT";
+    form.querySelector<HTMLInputElement>('[name="consent"]')!.checked = true;
+    await act(async () =>
+      form.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      ),
+    );
+    await settle();
+    assert.equal(posts.length, 1);
+    const payload = posts[0].payload as Record<string, unknown>;
+    assert.equal(payload.source, "TRANSCRIBED_DOCUMENT");
+    assert.deepEqual(payload.details, {
+      allergySubstance: "Synthetic substance",
+      allergyReaction: "Owner reported observation",
+    });
+    assert.match(node.textContent ?? "", /Synthetic entry saved/);
+  } finally {
+    await unmount(root, node);
+  }
+});
+
+test("inventory retries retain the movement key and refresh failure blocks further writes", async () => {
+  const { InventoryWorkspace } =
+    await import("../components/inventory-workspace");
+  const { root, node } = mount();
+  const posts: Record<string, unknown>[] = [];
+  let failPost = true,
+    failRefresh = false;
+  const stock = {
+    revision: 1,
+    offerings: [
+      {
+        id: "synthetic-product",
+        name: "Synthetic feed",
+        kind: "product",
+        unit: "bag",
+      },
+    ],
+    lots: [],
+    history: [],
+    nextOffset: null,
+    asOfDate: "2026-11-10",
+    unbatchedUnits: 0,
+    summary: { units: 0, saleable_units: 0, expired_lots: 0, cost: "0.00" },
+  };
+  globalThis.fetch = async (url, options) => {
+    const path = String(url);
+    if (options?.method === "POST") {
+      posts.push(JSON.parse(String(options.body)));
+      if (failPost)
+        return new Response(
+          JSON.stringify({ error: "Synthetic lost response" }),
+          { status: 503 },
+        );
+      failRefresh = true;
+      return new Response(
+        JSON.stringify({ message: "Stock movement recorded." }),
+        { status: 201 },
+      );
+    }
+    if (path.endsWith("/team"))
+      return new Response(
+        JSON.stringify({
+          locations: [
+            {
+              id: "synthetic-location",
+              name: "Synthetic agrovet",
+              category: "Agrovet",
+              scopes: null,
+            },
+          ],
+        }),
+      );
+    if (path.includes("/movements"))
+      return new Response(JSON.stringify({ movements: [], nextOffset: null }));
+    if (failRefresh)
+      return new Response(
+        JSON.stringify({ error: "Synthetic refresh unavailable" }),
+        { status: 503 },
+      );
+    return new Response(JSON.stringify(stock));
+  };
+  try {
+    await act(async () => root.render(createElement(InventoryWorkspace, {})));
+    await settle();
+    await settle();
+    const form = node.querySelector<HTMLFormElement>(
+      "form.workspace-module-form",
+    )!;
+    assert.ok(form);
+    const product = [
+      ...form.querySelectorAll<HTMLSelectElement>("select"),
+    ].find((s) => [...s.options].some((o) => o.value === "synthetic-product"))!;
+    await act(async () => {
+      product.value = "synthetic-product";
+      product.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    for (const [name, value] of [
+      ["quantity", "2"],
+      ["batch", "SYNTHETIC-LOT"],
+      ["cost", "10.00"],
+      ["reason", "Synthetic supplier receipt"],
+    ])
+      form.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `[name="${name}"]`,
+      )!.value = value;
+    await act(async () =>
+      form.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      ),
+    );
+    await settle();
+    assert.match(node.textContent ?? "", /Synthetic lost response/);
+    failPost = false;
+    await act(async () =>
+      form.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      ),
+    );
+    await settle();
+    assert.equal(posts.length, 2);
+    assert.equal(posts[0].requestKey, posts[1].requestKey);
+    assert.equal(node.querySelector("form.workspace-module-form"), null);
+    assert.match(node.textContent ?? "", /Synthetic refresh unavailable/);
+    failRefresh = false;
+    await act(async () => button(node, "Refresh inventory").click());
+    await settle();
+    assert.ok(node.querySelector("form.workspace-module-form"));
   } finally {
     await unmount(root, node);
   }

@@ -27,10 +27,9 @@ export const portfolioTypes = [
   "Pharmaceutical distributor",
   "Equipment / consumables distributor",
   "Hospice / nursing care",
-  "Other service",
 ] as const;
 export type Portfolio = {
-  directory_contacts?: Record<string,string>;
+  directory_contacts?: Record<string, string>;
   availability_confirmed_at?: string | null;
   availability_fresh?: boolean;
   accepting_customers?: boolean;
@@ -70,7 +69,7 @@ export type Portfolio = {
     inStock?: boolean | null;
     price: number | null;
     priceType?: "fixed" | "from" | "quote";
-    section?: "SERVICE"|"MEDICINE"|"PRODUCT"|null;
+    section?: "SERVICE" | "MEDICINE" | "PRODUCT" | null;
     description?: string;
     maximumPrice?: number | null;
     brand?: string;

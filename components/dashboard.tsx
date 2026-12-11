@@ -274,7 +274,6 @@ export function Dashboard({
           { key: "billing", label: "Plan & billing", icon: Building2 },
           { key: "discover", label: "B2B marketplace", icon: Search },
           { key: "updates", label: "Updates", icon: Clock },
-          { key: "records", label: "Records & documents", icon: FileCheck2 },
           { key: "reminders", label: "Reminders", icon: Clock },
           { key: "bookmarks", label: "Saved services", icon: Bookmark },
           { key: "concerns", label: "Report a concern", icon: AlertCircle },
@@ -284,7 +283,6 @@ export function Dashboard({
           { key: "overview", label: "Discover", icon: Search },
           { key: "saved", label: "Saved providers", icon: Bookmark },
           { key: "bookmarks", label: "Saved services", icon: Bookmark },
-          { key: "records", label: "Records & documents", icon: FileCheck2 },
           { key: "reminders", label: "Reminders", icon: Clock },
           {
             key: "requests",
@@ -297,12 +295,17 @@ export function Dashboard({
           { key: "prescriptions", label: "Prescriptions", icon: FileCheck2 },
           { key: "concerns", label: "Report a concern", icon: AlertCircle },
         ];
-  if (!isAdmin)
+  if (!isAdmin) {
+    const serviceIndex = navigation.findIndex(
+      (item) => item.key === (isBusiness ? "portfolios" : "overview"),
+    );
     navigation.splice(
-      isBusiness ? navigation.findIndex((item) => item.key === "updates") : 1,
+      serviceIndex + 1,
       0,
       { key: "community", label: "Community", icon: Users },
+      { key: "records", label: "Medical records", icon: FileCheck2 },
     );
+  }
   const titles: Record<string, string> = {
     "provider-help": "Provider guide",
     prescriptions: isBusiness ? "Prescription inbox" : "Prescriptions",
@@ -339,7 +342,7 @@ export function Dashboard({
     insurance: "Insurance catalogue",
     discover: "B2B marketplace",
     inventory: "Inventory",
-    records: "Records & documents",
+    records: "Medical records",
     reminders: "Reminders",
     bookmarks: "Saved services",
     ambulances: "Ambulances",
@@ -427,6 +430,16 @@ export function Dashboard({
         <nav aria-label="Main navigation">
           {navigation.map((item) => (
             <Fragment key={item.key}>
+              {isBusiness && item.key === "community" && (
+                <div className="nav-caption pw-nav-caption">
+                  PERSONAL WORKSPACE
+                </div>
+              )}
+              {isBusiness && item.key === "locations" && (
+                <div className="nav-caption pw-nav-caption">
+                  BUSINESS OPERATIONS
+                </div>
+              )}
               {isBusiness && item.key === "discover" && (
                 <div className="nav-caption pw-nav-caption">WORKSPACE</div>
               )}

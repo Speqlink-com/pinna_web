@@ -982,11 +982,17 @@ export function ClientWorkspace({ user }: ClientWorkspaceProps) {
                             patch("categoryDetails", {});
                           }}
                         >
-                          {Object.keys(options?.categories ?? {}).map((c) => (
-                            <option key={c} value={c}>
-                              {categoryLabel(c)}
-                            </option>
-                          ))}
+                          {Object.keys(options?.categories ?? {})
+                            .filter(
+                              (c) =>
+                                c !== "Other service" ||
+                                form.category === "Other service",
+                            )
+                            .map((c) => (
+                              <option key={c} value={c}>
+                                {categoryLabel(c)}
+                              </option>
+                            ))}
                         </select>
                       </Field>
                       <Field label="Registration number">

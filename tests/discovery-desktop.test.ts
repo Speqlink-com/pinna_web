@@ -157,7 +157,7 @@ test("service-first discovery opens a filtered map on request and combines servi
       ),
     );
     await settle();
-    assert.equal(node.querySelectorAll(".service-launchpad-item").length, 14);
+    assert.equal(node.querySelectorAll(".service-launchpad-item").length, 13);
     assert.ok(node.querySelector('[aria-label="Your personal workspace"]'));
     assert.equal(node.querySelector('[aria-label="Map workspace"]'), null);
     assert.equal(
@@ -359,7 +359,7 @@ test("discovery tabs support keyboard navigation and saved providers open direct
       node.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
       "Services",
     );
-    assert.equal(node.querySelectorAll(".service-launchpad-item").length, 14);
+    assert.equal(node.querySelectorAll(".service-launchpad-item").length, 13);
   } finally {
     await act(async () => root.unmount());
     node.remove();

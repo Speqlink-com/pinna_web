@@ -1,16 +1,71 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { healthFields } from "@/lib/health-fields";
+import {
+  HealthRecordTools,
+  SharedRecordDocuments,
+  RecordedHealthCalendar,
+} from "./health-record-tools";
 import { api } from "@/lib/api";
 import { useWorkspaceResource } from "@/lib/use-workspace-resource";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { ActionFeedback } from "./action-feedback";
 
+type HealthPayload = Partial<
+  Record<
+    | "title"
+    | "recordedOn"
+    | "category"
+    | "note"
+    | "instructions"
+    | "source"
+    | "startDate"
+    | "endDate"
+    | "nextAppointment",
+    string
+  >
+> & { details?: Record<string, string> };
+function PayloadDetails({ payload }: { payload: HealthPayload }) {
+  return (
+    <dl className="health-record-values">
+      {Object.entries(payload)
+        .filter(([k, v]) => k !== "details" && v)
+        .map(([key, value]) => (
+          <div key={key}>
+            <dt>
+              {(
+                {
+                  recordedOn: "Record date",
+                  source: "Information source",
+                  note: "Notes",
+                  instructions: "Recorded instructions",
+                } as Record<string, string>
+              )[key] ?? key}
+            </dt>
+            <dd>{String(value).replaceAll("_", " ")}</dd>
+          </div>
+        ))}
+      {Object.entries(payload.details ?? {})
+        .filter(([, v]) => v)
+        .map(([key, value]) => (
+          <div key={key}>
+            <dt>
+              {Object.values(healthFields)
+                .flat()
+                .find((f) => f.key === key)?.label ?? key}
+            </dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
 type Entry = {
   id: string;
   section: string;
   revision: number;
   dependent_id: string | null;
-  payload: Record<string, string>;
+  payload: HealthPayload;
   updated_at: string;
 };
 type Dependent = { id: string; payload: { name: string } };
@@ -42,6 +97,10 @@ export function PrivateRecordPanel({
       accepted_at: string | null;
       revoked_at: string | null;
       expires_at: string;
+      fields: string[];
+      live_updates: boolean;
+      dateRange: { from: string; to: string } | null;
+      purpose: string;
     }[];
     nextOffset: number | null;
   }>(`health-record-grants?offset=${grantOffset}`);
@@ -49,7 +108,7 @@ export function PrivateRecordPanel({
     [history, setHistory] = useState<
       | {
           revision: number;
-          payload: Record<string, string>;
+          payload: HealthPayload;
           created_at: string;
         }[]
       | null
@@ -57,13 +116,19 @@ export function PrivateRecordPanel({
     [shared, setShared] = useState<Entry | null>(null),
     [dirty, setDirty] = useState(false);
   const key = useRef(crypto.randomUUID());
+  const [recordDate, setRecordDate] = useState<string | null>(null);
+  const [toolsId, setToolsId] = useState<string | null>(null),
+    [toolsDirty, setToolsDirty] = useState(false),
+    [sharedDocumentGrant, setSharedDocumentGrant] = useState<string | null>(
+      null,
+    );
   const [sharingDirty, setSharingDirty] = useState(false),
     [dependentDirty, setDependentDirty] = useState(false);
-  useUnsavedChanges(dirty || sharingDirty || dependentDirty);
+  useUnsavedChanges(dirty || sharingDirty || dependentDirty || toolsDirty);
   useEffect(() => {
-    onDirty(dirty || sharingDirty || dependentDirty);
+    onDirty(dirty || sharingDirty || dependentDirty || toolsDirty);
     return () => onDirty(false);
-  }, [dirty, sharingDirty, dependentDirty, onDirty]);
+  }, [dirty, sharingDirty, dependentDirty, toolsDirty, onDirty]);
   const touch = (value: boolean) => {
     setDirty(value);
   };
@@ -81,15 +146,35 @@ export function PrivateRecordPanel({
         "startDate",
         "endDate",
         "nextAppointment",
+        "source",
       ]
         .filter((k) => f.get(k))
         .map((k) => [k, String(f.get(k))]),
+    );
+    const details = Object.fromEntries(
+      (healthFields[section] ?? [])
+        .filter((field) => f.get(`detail:${field.key}`))
+        .map((field) => [
+          field.key,
+          field.type === "datetime-local"
+            ? new Date(String(f.get(`detail:${field.key}`))).toISOString()
+            : String(f.get(`detail:${field.key}`)),
+        ]),
     );
     const result = await resource.run(
       editing ? `health-records/${editing.id}` : "health-records",
       {
         section,
-        payload,
+        payload: {
+          ...payload,
+          ...(section === "medications"
+            ? {
+                startDate: details.startDate || null,
+                endDate: details.endDate || null,
+              }
+            : {}),
+          details,
+        },
         dependentId: editing?.dependent_id ?? (f.get("dependent") || null),
         consent: f.get("consent") === "on",
         requestKey: key.current,
@@ -100,6 +185,7 @@ export function PrivateRecordPanel({
       form.reset();
       key.current = crypto.randomUUID();
       setEditing(null);
+      setRecordDate(null);
       touch(false);
     }
   }
@@ -112,7 +198,7 @@ export function PrivateRecordPanel({
         nextOffset: number | null;
         history: {
           revision: number;
-          payload: Record<string, string>;
+          payload: HealthPayload;
           created_at: string;
         }[];
       }>(`health-records/${entry.id}/history?offset=${offset}`);
@@ -156,6 +242,15 @@ export function PrivateRecordPanel({
         onDismiss={resource.dismiss}
         onRetry={resource.refresh}
       />
+      {(section === "cycle" || section === "pregnancy") && (
+        <RecordedHealthCalendar
+          section={section}
+          onPick={(date) => {
+            setRecordDate(date);
+            touch(true);
+          }}
+        />
+      )}
       <form
         key={editing?.id ?? "new"}
         onSubmit={submit}
@@ -179,7 +274,8 @@ export function PrivateRecordPanel({
               name="recordedOn"
               type="date"
               required
-              defaultValue={editing?.payload.recordedOn}
+              value={recordDate ?? editing?.payload.recordedOn ?? ""}
+              onChange={(e) => setRecordDate(e.target.value)}
             />
           </label>
         </div>
@@ -191,13 +287,76 @@ export function PrivateRecordPanel({
             defaultValue={editing?.dependent_id ?? ""}
           >
             <option value="">Me</option>
-            {dependents.data?.dependents.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.payload.name}
-              </option>
-            ))}
+            {["medical", "medications"].includes(section) &&
+              dependents.data?.dependents.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.payload.name}
+                </option>
+              ))}
           </select>
         </label>
+        <label>
+          Information source
+          <select
+            name="source"
+            defaultValue={editing?.payload.source ?? "SELF_ENTERED"}
+          >
+            <option value="SELF_ENTERED">Self-entered, unverified</option>
+            <option value="TRANSCRIBED_CLINICIAN_INSTRUCTIONS">
+              Copied clinician instructions
+            </option>
+            <option value="TRANSCRIBED_DOCUMENT">Copied from a document</option>
+          </select>
+        </label>
+        {(healthFields[section] ?? []).length > 0 && (
+          <details className="health-detailed-fields" open>
+            <summary>Personal and medical details</summary>
+            <div className="pw-field-grid">
+              {healthFields[section].map((field) => {
+                const raw =
+                    editing?.payload.details?.[field.key] ??
+                    (field.key === "startDate" || field.key === "endDate"
+                      ? (editing?.payload[field.key] ?? "")
+                      : ""),
+                  value =
+                    field.type === "datetime-local" && raw
+                      ? new Date(
+                          new Date(raw).getTime() -
+                            new Date(raw).getTimezoneOffset() * 60000,
+                        )
+                          .toISOString()
+                          .slice(0, 16)
+                      : raw;
+                return (
+                  <label key={field.key}>
+                    {field.label}
+                    {field.options ? (
+                      <select name={`detail:${field.key}`} defaultValue={value}>
+                        <option value="">Not recorded</option>
+                        {field.options.map((option) => (
+                          <option key={option}>{option}</option>
+                        ))}
+                      </select>
+                    ) : field.type === "textarea" ? (
+                      <textarea
+                        name={`detail:${field.key}`}
+                        maxLength={1500}
+                        defaultValue={value}
+                      />
+                    ) : (
+                      <input
+                        name={`detail:${field.key}`}
+                        type={field.type ?? "text"}
+                        maxLength={1500}
+                        defaultValue={value}
+                      />
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          </details>
+        )}
         {["medical", "cycle", "pregnancy"].includes(section) && (
           <label>
             Record type
@@ -248,26 +407,6 @@ export function PrivateRecordPanel({
             }
           />
         </label>
-        {section === "medications" && (
-          <div className="pw-field-grid">
-            <label>
-              Start date · optional
-              <input
-                name="startDate"
-                type="date"
-                defaultValue={editing?.payload.startDate}
-              />
-            </label>
-            <label>
-              End date · optional
-              <input
-                name="endDate"
-                type="date"
-                defaultValue={editing?.payload.endDate}
-              />
-            </label>
-          </div>
-        )}
         {section === "pregnancy" && (
           <label>
             Next agreed appointment · optional
@@ -321,6 +460,40 @@ export function PrivateRecordPanel({
               {entry.payload.recordedOn} · Revision {entry.revision}
             </p>
             <p>{entry.payload.note ?? entry.payload.instructions}</p>
+            <p>
+              {entry.dependent_id
+                ? `For ${dependents.data?.dependents.find((p) => p.id === entry.dependent_id)?.payload.name ?? "your child profile"}`
+                : "For me"}{" "}
+              · {entry.payload.source?.replaceAll("_", " ") ?? "Self-entered"}
+            </p>
+            <details>
+              <summary>Recorded details</summary>
+              <PayloadDetails payload={entry.payload} />
+            </details>
+            <button
+              type="button"
+              className="pw-button quiet"
+              onClick={() => {
+                if (
+                  toolsDirty &&
+                  !window.confirm("Discard the unsaved reminder?")
+                )
+                  return;
+                setToolsDirty(false);
+                setToolsId(toolsId === entry.id ? null : entry.id);
+              }}
+            >
+              Reminders, attachments & access
+            </button>
+            {toolsId === entry.id && (
+              <HealthRecordTools
+                key={entry.id}
+                id={entry.id}
+                revision={entry.revision}
+                onDirty={setToolsDirty}
+                onChanged={resource.refresh}
+              />
+            )}
           </div>
           <div className="pw-inline-actions">
             <button
@@ -328,6 +501,7 @@ export function PrivateRecordPanel({
               onClick={() => {
                 if (!dirty || window.confirm("Discard the unsaved entry?")) {
                   setEditing(entry);
+                  setRecordDate(null);
                   touch(false);
                 }
               }}
@@ -370,11 +544,11 @@ export function PrivateRecordPanel({
         <button
           className="pw-button quiet"
           disabled={offset === 0 || resource.loading}
-          onClick={() => setOffset(Math.max(0, offset - 50))}
+          onClick={() => setOffset(Math.max(0, offset - 10))}
         >
           Previous entries
         </button>
-        <span>Page {offset / 50 + 1}</span>
+        <span>Page {offset / 10 + 1}</span>
         <button
           className="pw-button quiet"
           disabled={resource.data?.nextOffset == null || resource.loading}
@@ -395,7 +569,7 @@ export function PrivateRecordPanel({
               disabled={historyOffset === 0}
               onClick={() =>
                 historyEntry &&
-                inspect(historyEntry, Math.max(0, historyOffset - 50))
+                inspect(historyEntry, Math.max(0, historyOffset - 10))
               }
             >
               Newer revisions
@@ -413,13 +587,16 @@ export function PrivateRecordPanel({
               Older revisions
             </button>
           </div>
+          {sharedDocumentGrant && (
+            <SharedRecordDocuments grantId={sharedDocumentGrant} />
+          )}
           {history.map((r, i) => (
             <article key={`${r.revision}-${i}`}>
               <h3>
                 {r.payload.title} · Revision {r.revision}
               </h3>
               <p>{r.created_at}</p>
-              <p>{r.payload.note ?? r.payload.instructions}</p>
+              <PayloadDetails payload={r.payload} />
             </article>
           ))}
         </section>
@@ -438,6 +615,10 @@ export function PrivateRecordPanel({
                 purpose: f.get("purpose"),
                 expiresAt: new Date(String(f.get("expires"))).toISOString(),
                 consent: f.get("consent") === "on",
+                fields: f.getAll("field"),
+                liveUpdates: f.get("live") === "on",
+                dateFrom: f.get("from") || null,
+                dateTo: f.get("to") || null,
               },
             );
             if (result) {
@@ -449,10 +630,51 @@ export function PrivateRecordPanel({
         >
           <h3>Share {shared.payload.title}</h3>
           <p>
-            The recipient can read the current version, including later
-            corrections, after accepting. Revoking access cannot recall copies
-            they already downloaded.
+            Choose exactly what to share. The recipient must accept. Access ends
+            on correction unless you explicitly include live updates. Revocation
+            cannot recall downloaded copies.
           </p>
+          <fieldset>
+            <legend>Selected fields · nothing is preselected</legend>
+            {[
+              ...Object.keys(shared.payload)
+                .filter((k) => k !== "details")
+                .map((key) => ({
+                  key,
+                  label: key === "recordedOn" ? "Record date" : key,
+                })),
+              ...Object.keys(shared.payload.details ?? {}).map((key) => ({
+                key: `details.${key}`,
+                label:
+                  healthFields[section]?.find((f) => f.key === key)?.label ??
+                  key,
+              })),
+              {
+                key: "documents",
+                label:
+                  "All linked documents, including future links if live updates are enabled",
+              },
+            ].map((field) => (
+              <label className="pw-check" key={field.key}>
+                <input name="field" type="checkbox" value={field.key} />
+                {field.label}
+              </label>
+            ))}
+          </fieldset>
+          <label className="pw-check">
+            <input name="live" type="checkbox" />
+            Include future corrections to only the selected fields
+          </label>
+          <div className="pw-field-grid">
+            <label>
+              Optional record date from
+              <input name="from" type="date" />
+            </label>
+            <label>
+              Through
+              <input name="to" type="date" />
+            </label>
+          </div>
           <label>
             Recipient account email
             <input type="email" name="email" required />
@@ -490,86 +712,10 @@ export function PrivateRecordPanel({
         </form>
       )}
       {section === "family" && (
-        <form
-          className="pw-panel"
-          onChange={() => setDependentDirty(true)}
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const form = e.currentTarget,
-              f = new FormData(form);
-            const result = await dependents.run("care-dependents", {
-              name: f.get("name"),
-              dateOfBirth: f.get("dob"),
-              relationship: f.get("relationship"),
-              guardianConsent: f.get("consent") === "on",
-            });
-            if (result) {
-              form.reset();
-              dependents.refresh();
-              setDependentDirty(false);
-            }
-          }}
-        >
-          <h3>Dependent child profile</h3>
-          <p>
-            Adults keep their own records and share specific entries by
-            invitation. Child records remain guardian-private.
-          </p>
-          <ActionFeedback
-            busy={dependents.busy}
-            error={dependents.error}
-            message={dependents.message}
-            onDismiss={dependents.dismiss}
-          />
-          <div className="pw-field-grid">
-            <label>
-              Child name
-              <input name="name" minLength={2} maxLength={100} required />
-            </label>
-            <label>
-              Date of birth
-              <input type="date" name="dob" required />
-            </label>
-            <label>
-              Your relationship
-              <input
-                name="relationship"
-                minLength={2}
-                maxLength={80}
-                required
-              />
-            </label>
-          </div>
-          <label className="pw-check">
-            <input name="consent" type="checkbox" required />I confirm my
-            guardianship and consent to private storage.
-          </label>
-          <button className="pw-button primary" disabled={dependents.busy}>
-            Add dependent profile
-          </button>
-          {dependents.data?.dependents.map((p) => (
-            <p key={p.id}>
-              {p.payload.name}{" "}
-              <button
-                type="button"
-                className="pw-inline-link"
-                disabled={dependents.busy}
-                onClick={async () => {
-                  if (
-                    window.confirm(
-                      "Erase this dependent profile and all its stored record contents?",
-                    )
-                  ) {
-                    await dependents.run(`care-dependents/${p.id}/delete`, {});
-                    resource.refresh();
-                  }
-                }}
-              >
-                Delete profile & records
-              </button>
-            </p>
-          ))}
-        </form>
+        <p>
+          Manage child profiles in Add child profile. Medical and medication
+          records can then be recorded for the child you select.
+        </p>
       )}
       <section className="pw-panel">
         <h3>Record sharing invitations</h3>
@@ -580,7 +726,7 @@ export function PrivateRecordPanel({
           onDismiss={grants.dismiss}
         />
         {grants.data?.grants.map((g) => (
-          <p key={g.id}>
+          <article className="pw-panel" key={g.id}>
             {g.owner_id === userId
               ? `To ${g.recipient_name}`
               : `From ${g.owner_name}`}{" "}
@@ -592,6 +738,30 @@ export function PrivateRecordPanel({
                 : g.accepted_at
                   ? "Accepted"
                   : "Awaiting acceptance"}{" "}
+            <p>{g.purpose}</p>
+            <p>
+              Selected fields:{" "}
+              {(g.fields ?? [])
+                .map(
+                  (field) =>
+                    Object.values(healthFields)
+                      .flat()
+                      .find((f) => `details.${f.key}` === field)?.label ??
+                    field,
+                )
+                .join(", ") || "No content fields"}
+            </p>
+            <p>
+              Access expires {new Date(g.expires_at).toLocaleString()}.{" "}
+              {g.live_updates
+                ? "Only selected fields include later corrections."
+                : "Access ends when this record changes."}
+            </p>
+            {g.dateRange && (
+              <p>
+                Record dates: {g.dateRange.from} through {g.dateRange.to}
+              </p>
+            )}
             {!g.revoked_at && new Date(g.expires_at) > new Date() && (
               <>
                 {g.recipient_id === userId && !g.accepted_at && (
@@ -612,8 +782,16 @@ export function PrivateRecordPanel({
                     className="pw-button quiet"
                     onClick={async () => {
                       try {
-                        const result = await api<{ record: Entry }>(
-                          `health-record-grants/${g.id}/record`,
+                        const result = await api<{
+                          record: Entry;
+                          fields?: string[];
+                        }>(`health-record-grants/${g.id}/record`);
+                        setSharedDocumentGrant(
+                          (result as { fields?: string[] }).fields?.includes(
+                            "documents",
+                          )
+                            ? g.id
+                            : null,
                         );
                         setHistoryEntry(null);
                         setHistoryNext(null);
@@ -638,15 +816,20 @@ export function PrivateRecordPanel({
                   disabled={grants.busy}
                   onClick={() =>
                     grants.run(`health-record-grants/${g.id}`, {
-                      action: "revoke",
+                      action:
+                        g.recipient_id === userId && !g.accepted_at
+                          ? "decline"
+                          : "revoke",
                     })
                   }
                 >
-                  Revoke
+                  {g.recipient_id === userId && !g.accepted_at
+                    ? "Decline invitation"
+                    : "Revoke access"}
                 </button>
               </>
             )}
-          </p>
+          </article>
         ))}
         <div className="pw-inline-actions">
           <button
@@ -669,6 +852,43 @@ export function PrivateRecordPanel({
           </button>
         </div>
       </section>
+      <details className="pw-panel">
+        <summary>Privacy & export controls</summary>
+        <p>
+          Exports are unencrypted files on your device. Record deletion cannot
+          recall copies shared recipients downloaded. Original files in your
+          separate Documents library are retained until you delete them there.
+        </p>
+        <button
+          className="pw-button quiet"
+          disabled={resource.busy}
+          onClick={async () => {
+            if (
+              !window.confirm(
+                "Erase all your health-record content, correction versions and child profiles, cancel their reminders and revoke sharing? Separate Documents and their independent sharing grants are retained.",
+              )
+            )
+              return;
+            const result = await resource.run(
+              "health-records/privacy/withdraw",
+              { confirmed: true },
+            );
+            if (result) {
+              dependents.refresh();
+              grants.refresh();
+              setHistory(null);
+              setShared(null);
+              setEditing(null);
+              setToolsId(null);
+              touch(false);
+              setSharingDirty(false);
+              setDependentDirty(false);
+            }
+          }}
+        >
+          Withdraw consent & erase my health records
+        </button>
+      </details>
     </section>
   );
 }
