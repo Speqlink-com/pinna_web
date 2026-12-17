@@ -1,4 +1,9 @@
 /* Keep service choices in view; each desktop panel owns its scrolling. */
+@media (min-width: 1200px) {
+  .explore-service-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
 .pinnaa-workspace .discovery-heading {
   padding: 14px 22px 12px;
   gap: 16px;

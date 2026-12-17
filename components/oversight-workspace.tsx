@@ -402,8 +402,9 @@ export function OversightWorkspace({
         </div>
         {!resource.loading && !rows.length && (
           <p className="pw-inline-note">
-            No records match this scope. Small Community groups may be
-            suppressed.
+            {section === "intelligence"
+              ? "No reports match these filters. New reports will appear here."
+              : "No records match this scope. Small Community groups may be suppressed."}
           </p>
         )}
         <div className="pw-pagination">
