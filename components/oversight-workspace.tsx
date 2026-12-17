@@ -37,7 +37,7 @@ const headings: Record<string, string> = {
   audit: "Platform audit trail",
   entities: "Organizations & branches",
   surveillance: "Surveillance & coverage",
-  intelligence: "Intelligence review",
+  intelligence: "Report center",
   insights: "Community themes",
 };
 const columns: Record<string, [string, string][]> = {
@@ -71,7 +71,7 @@ const columns: Record<string, [string, string][]> = {
   intelligence: [
     ["observed_on", "Observed"],
     ["category", "Category"],
-    ["county_code", "County reference"],
+    ["county", "County"],
     ["status", "Review status"],
   ],
   insights: [
@@ -105,7 +105,17 @@ export function OversightWorkspace({
     [before, setBefore] = useState<number | null>(null),
     [jobId, setJobId] = useState<string | null>(null),
     [report, setReport] = useState<{
-      report: Row & { observation: string; revision: number };
+      report: Row & {
+        observation: string;
+        revision: number;
+        details?: {
+          subject?: string;
+          affectedCount?: number | null;
+          subcounty?: string;
+          constituencyCode?: string;
+          wardCode?: string;
+        };
+      };
       history: Row[];
     } | null>(null);
   const params = new URLSearchParams(query);
@@ -137,7 +147,17 @@ export function OversightWorkspace({
   async function open(id: string) {
     try {
       const result = await api<{
-        report: Row & { observation: string; revision: number };
+        report: Row & {
+          observation: string;
+          revision: number;
+          details?: {
+            subject?: string;
+            affectedCount?: number | null;
+            subcounty?: string;
+            constituencyCode?: string;
+            wardCode?: string;
+          };
+        };
         history: Row[];
       }>(`concerns/${id}`);
       setReport(result);
@@ -174,7 +194,9 @@ export function OversightWorkspace({
           {resource.data?.definition ??
             resource.data?.description ??
             resource.data?.scope ??
-            "Current server records, with access checked for this workspace."}
+            (section === "intelligence"
+              ? "Private livestock, crop and human health reports. Assign a report to yourself to review it and record an outcome."
+              : "Current server records, with access checked for this workspace.")}
         </p>
         {resource.data?.generatedAt && (
           <small>
@@ -234,6 +256,44 @@ export function OversightWorkspace({
           <p className="pw-muted">
             Up to 91 days. Blank dates use the latest 30 days.
           </p>
+        </form>
+      )}
+      {section === "intelligence" && (
+        <form
+          className="pw-record-form pw-panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget),
+              q = new URLSearchParams();
+            if (f.get("category")) q.set("category", String(f.get("category")));
+            if (f.get("status")) q.set("status", String(f.get("status")));
+            setOffset(0);
+            setReport(null);
+            setQuery(q.toString());
+          }}
+        >
+          <div className="pw-field-grid">
+            <label>
+              Report category
+              <select name="category">
+                <option value="">All categories</option>
+                <option value="LIVESTOCK">Livestock health</option>
+                <option value="HUMAN">Human health</option>
+                <option value="CROP">Crop health</option>
+              </select>
+            </label>
+            <label>
+              Status
+              <select name="status">
+                <option value="">All statuses</option>
+                <option value="SUBMITTED">Submitted</option>
+                <option value="UNDER_REVIEW">Under review</option>
+                <option value="RESOLVED">Reviewed</option>
+                <option value="WITHDRAWN">Withdrawn</option>
+              </select>
+            </label>
+          </div>
+          <button className="pw-button quiet">Filter reports</button>
         </form>
       )}
       {section === "audit" && (
@@ -422,7 +482,29 @@ export function OversightWorkspace({
               Close
             </button>
           </header>
-          <p>{report.report.observation || "Observation text was erased."}</p>
+          <p>{report.report.observation || "Report text was erased."}</p>
+          {report.report.details && (
+            <dl>
+              {Object.entries(report.report.details)
+                .filter(([, v]) => v !== "" && v != null)
+                .map(([k, v]) => (
+                  <div key={k}>
+                    <dt>
+                      {(
+                        {
+                          subject: "Subject",
+                          affectedCount: "Number affected",
+                          subcounty: "Subcounty",
+                          constituencyCode: "Constituency reference",
+                          wardCode: "Ward reference",
+                        } as Record<string, string>
+                      )[k] ?? k}
+                    </dt>
+                    <dd>{String(v)}</dd>
+                  </div>
+                ))}
+            </dl>
+          )}
           <p>
             {report.report.category} · {report.report.observed_on} ·{" "}
             {report.report.status}

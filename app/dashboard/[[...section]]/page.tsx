@@ -75,9 +75,16 @@ export default async function DashboardPage({
             ];
   allowed.push("community", "updates");
   allowed.push("concerns");
+  if (["USER", "BUSINESS"].includes(user.role)) allowed.push("other-services");
   if (user.role === "USER") allowed.push("prescriptions");
   if (["ADMIN", "SUPER_ADMIN"].includes(user.role))
-    allowed.push("intelligence", "surveillance", "reports", "billing", "prescription-review");
+    allowed.push(
+      "intelligence",
+      "surveillance",
+      "reports",
+      "billing",
+      "prescription-review",
+    );
   if (user.role === "SUPER_ADMIN") allowed.push("audit", "entities");
   if (!allowed.includes(section)) notFound();
   return (

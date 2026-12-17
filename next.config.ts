@@ -16,6 +16,22 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pg", "nodemailer"],
   async headers() {
     return [
+      ...[
+        "/dashboard/:path*",
+        "/api/:path*",
+        "/preview/:path*",
+        "/sign-in",
+        "/sign-up",
+        "/forgot-password",
+        "/reset-password",
+        "/verify-email",
+        "/change-password",
+        "/verify-security",
+        "/account-status",
+      ].map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
       {
         source: "/:path*",
         headers: [

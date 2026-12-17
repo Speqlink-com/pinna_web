@@ -60,3 +60,10 @@ Current discovery, location, Community and inbox rollout: [implementation progre
 ## Records and inventory refinement
 
 Community and Medical records follow Services in navigation; Explore services has thirteen specific categories. The [backend review and rollout notes](https://github.com/Speqlink-com/pinna_infra/blob/main/docs/RECORDS_INVENTORY_REVIEW_2026-12-12.md) cover the six record/profile areas, field-scoped sharing, reminders, attachments and inventory receipts. Deploy API schema 0017 before this web release.
+
+
+## Public search visibility and Report center
+
+Public landing/help/legal pages are rendered by Next.js with canonical `https://pinnaa.com` URLs, indexable metadata, `/robots.txt`, `/sitemap.xml`, a social preview and safe structured data. Published provider pages generate their own metadata using the API's existing publication guard. Authentication, dashboards, API responses and preview deployments remain excluded. Optional `GOOGLE_SITE_VERIFICATION` supplies the domain's public Search Console verification token; submit the sitemap after verifying ownership. Search engines control indexing timing.
+
+Traditional / herbal medicine has a dedicated category and provider form. Community → Other services → Medical records follows service navigation. Report center submits private human/livestock/crop observations, notifies admins, and shows the reporter review history. See [backend release details](https://github.com/Speqlink-com/pinna_infra/blob/main/docs/SERVICES_REPORT_CENTER_2026-12-17.md). Backend deployment precedes the web release.

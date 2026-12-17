@@ -4,6 +4,7 @@ export function PublicFooter() {
     <footer className="auth-footer public-footer">
       <span>© {new Date().getFullYear()} Pinnaa. All rights reserved.</span>
       <div>
+        <Link href="/">Explore services</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
         <Link href="/help">Help & support</Link>

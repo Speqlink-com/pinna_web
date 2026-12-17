@@ -137,15 +137,15 @@ test("Explore services exposes every supported category without View all", async
       ...node.querySelectorAll<HTMLButtonElement>(".service-launchpad-item"),
     ];
     assert.equal(buttons.length, portfolioTypes.length);
-    assert.doesNotMatch(node.textContent ?? "", /View all|Other services/);
+    assert.doesNotMatch(
+      node.querySelector(".service-launchpad-grid")?.textContent ?? "",
+      /View all|Other services/,
+    );
     assert.deepEqual(
       [...node.querySelectorAll(".service-workspace-links a")].map((a) =>
-        a.textContent
-          ?.trim()
-          .split(/Connect|Your private/)[0]
-          ?.trim(),
+        a.querySelector("strong")?.textContent?.trim(),
       ),
-      ["Community", "Medical records"],
+      ["Community", "Other services", "Medical records"],
     );
     for (const item of buttons) await act(async () => item.click());
     assert.deepEqual(new Set(chosen), new Set(portfolioTypes));
@@ -739,7 +739,7 @@ test("workspace reads hide previous business data and ignore late responses afte
   }
 });
 
-test("customer and provider navigation puts Community and Medical records immediately after services", async () => {
+test("customer and provider navigation places Community, Other services and Medical records after services", async () => {
   const { Dashboard } = await import("../components/dashboard");
   searchParams = new URLSearchParams();
   for (const user of [previewUsers.customer, previewUsers.business]) {
@@ -763,8 +763,8 @@ test("customer and provider navigation puts Community and Medical records immedi
       );
       assert.ok(serviceIndex >= 0);
       assert.deepEqual(
-        items.slice(serviceIndex + 1, serviceIndex + 3).map((i) => i.label),
-        ["Community", "Medical records"],
+        items.slice(serviceIndex + 1, serviceIndex + 4).map((i) => i.label),
+        ["Community", "Other services", "Medical records"],
       );
     } finally {
       await unmount(root, node);
@@ -944,6 +944,93 @@ test("inventory retries retain the movement key and refresh failure blocks furth
     await act(async () => button(node, "Refresh inventory").click());
     await settle();
     assert.ok(node.querySelector("form.workspace-module-form"));
+  } finally {
+    await unmount(root, node);
+  }
+});
+
+test("Other services links to the selected service and private Report center", async () => {
+  const { OtherServices } = await import("../components/other-services");
+  const { root, node } = mount();
+  try {
+    await act(async () => root.render(createElement(OtherServices)));
+    const herbal = [...node.querySelectorAll<HTMLAnchorElement>("a")].find(
+      (a) => a.textContent?.includes("Traditional / herbal medicine"),
+    );
+    assert.ok(herbal);
+    assert.equal(
+      new URL(herbal.href).searchParams.get("category"),
+      "Traditional / herbal medicine",
+    );
+    assert.ok(node.querySelector('a[href="/dashboard/concerns"]'));
+    assert.match(node.textContent ?? "", /Veterinary clinic/);
+    assert.doesNotMatch(node.textContent ?? "", /Vet\/Veterinary/);
+  } finally {
+    await unmount(root, node);
+  }
+});
+
+test("Report center submits livestock context and retains the key on an unchanged failed retry", async () => {
+  const { ConcernComposer } = await import("../components/concern-preferences");
+  const { root, node } = mount();
+  const posts: Record<string, unknown>[] = [];
+  globalThis.fetch = async (url, options) => {
+    if (options?.method === "POST") {
+      posts.push(JSON.parse(String(options.body)));
+      return new Response(
+        JSON.stringify(
+          posts.length === 1
+            ? { error: "Synthetic interrupted submission" }
+            : { message: "Synthetic report submitted" },
+        ),
+        { status: posts.length === 1 ? 503 : 201 },
+      );
+    }
+    return new Response(
+      JSON.stringify(
+        String(url).includes("geography")
+          ? {
+              counties: [{ code: "047", name: "Nairobi" }],
+              constituencies: [],
+              wards: [],
+            }
+          : { reports: [], nextOffset: null },
+      ),
+    );
+  };
+  try {
+    await act(async () => root.render(createElement(ConcernComposer)));
+    await settle();
+    const county = node.querySelector<HTMLSelectElement>(
+      ".kenya-location-fields select",
+    )!;
+    await act(async () => {
+      county.value = "047";
+      county.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const form = node.querySelector<HTMLFormElement>("form.pw-record-form")!;
+    form.querySelector<HTMLInputElement>('[name="subject"]')!.value =
+      "Synthetic poultry";
+    form.querySelector<HTMLInputElement>('[name="count"]')!.value = "4";
+    form.querySelector<HTMLInputElement>('[name="date"]')!.value = "2026-12-01";
+    form.querySelector<HTMLTextAreaElement>('[name="observation"]')!.value =
+      "Synthetic observation for a private administrator review.";
+    form.querySelector<HTMLInputElement>('[name="consent"]')!.checked = true;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await act(async () =>
+        form.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+      );
+      await settle();
+    }
+    assert.equal(posts.length, 2);
+    assert.equal(posts[0].requestKey, posts[1].requestKey);
+    assert.equal(posts[1].category, "LIVESTOCK");
+    assert.equal(posts[1].countyCode, "047");
+    assert.equal(posts[1].affectedCount, 4);
+    assert.equal(posts[1].subject, "Synthetic poultry");
+    assert.match(node.textContent ?? "", /Synthetic report submitted/);
   } finally {
     await unmount(root, node);
   }

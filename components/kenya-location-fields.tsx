@@ -19,6 +19,7 @@ export function KenyaLocationFields({
   disabled = false,
   search = false,
   countyOnly = false,
+  legend,
 }: {
   value: Area;
   onChange: (area: Area, county: string) => void;
@@ -26,6 +27,7 @@ export function KenyaLocationFields({
   disabled?: boolean;
   search?: boolean;
   countyOnly?: boolean;
+  legend?: string;
 }) {
   const [data, setData] = useState<Geography | null>(null),
     [error, setError] = useState(""),
@@ -61,11 +63,12 @@ export function KenyaLocationFields({
   return (
     <fieldset className="kenya-location-fields" disabled={disabled}>
       <legend>
-        {countyOnly
-          ? "Group area"
-          : search
-            ? "Search area"
-            : "Business location"}
+        {legend ??
+          (countyOnly
+            ? "Group area"
+            : search
+              ? "Search area"
+              : "Business location")}
       </legend>
       {error ? (
         <p role="alert">

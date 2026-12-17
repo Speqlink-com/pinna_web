@@ -85,7 +85,9 @@ const distance = (p: Provider) =>
 const money = (s: Provider["services"][number]) =>
   s.price == null
     ? "Request a quote"
-    : s.maximumPrice!=null&&s.maximumPrice>s.price ? `KES ${s.price.toLocaleString("en-KE")} – ${s.maximumPrice.toLocaleString("en-KE")}` : `${s.priceType === "from" ? "From " : ""}KES ${s.price.toLocaleString("en-KE")}`;
+    : s.maximumPrice != null && s.maximumPrice > s.price
+      ? `KES ${s.price.toLocaleString("en-KE")} – ${s.maximumPrice.toLocaleString("en-KE")}`
+      : `${s.priceType === "from" ? "From " : ""}KES ${s.price.toLocaleString("en-KE")}`;
 function ServiceIcon({
   category,
   size = 22,
@@ -158,9 +160,18 @@ export function Discovery({
   onConnect: (id: string) => void;
   businessBuyer?: boolean;
 }) {
-  const requestedProvider = useSearchParams().get("provider");
-  const [filters, setFilters] = useState<Filters>(defaults),
-    [applied, setApplied] = useState<Filters>(defaults),
+  const searchParams = useSearchParams();
+  const requestedProvider = searchParams.get("provider");
+  const requestedCategory =
+    portfolioTypes.find((c) => c === searchParams.get("category")) ?? "";
+  const [filters, setFilters] = useState<Filters>(() => ({
+      ...defaults,
+      category: requestedCategory,
+    })),
+    [applied, setApplied] = useState<Filters>(() => ({
+      ...defaults,
+      category: requestedCategory,
+    })),
     [point, setPoint] = useState<Point | null>(null),
     [providers, setProviders] = useState<Provider[]>(
       preview ? previewProviders : [],
@@ -177,7 +188,7 @@ export function Discovery({
     [detailNotice, setDetailNotice] = useState(""),
     [comparison, setComparison] = useState(false),
     [view, setView] = useState<"services" | "providers" | "map">(
-      savedOnly ? "providers" : "services",
+      savedOnly || requestedCategory ? "providers" : "services",
     ),
     [itemPage, setItemPage] = useState(0),
     [offeringQuery, setOfferingQuery] = useState("");
@@ -287,7 +298,12 @@ export function Discovery({
   useEffect(() => {
     let alive = true;
     void Promise.resolve().then(() => {
-      if (alive) void load(defaults, null);
+      if (alive) {
+        const next = { ...defaults, category: requestedCategory };
+        setFilters(next);
+        if (requestedCategory) setView("providers");
+        void load(next, null);
+      }
     });
     if (!preview)
       void api<{ providers: Provider[] }>("saved")
@@ -299,7 +315,7 @@ export function Discovery({
       alive = false;
       invalidate();
     };
-  }, [load, preview, invalidate]);
+  }, [load, preview, invalidate, requestedCategory]);
   useEffect(() => {
     if (!requestedProvider || preview) return;
     let alive = true;
@@ -481,21 +497,33 @@ export function Discovery({
       className="discovery-console"
       aria-label="Service discovery workspace"
     >
-      <header className="discovery-heading">
-        <div>
-          <span className="desk-eyebrow">
-            {businessBuyer ? "BUSINESS NETWORK" : "PERSONAL WORKSPACE"}
-          </span>
-          <h1>
-            {savedOnly ? "Your saved providers" : "What do you need today?"}
-          </h1>
-          <p>
-            {businessBuyer
-              ? "Find another business by service, distance, accepted insurance and price."
-              : "Find care and everyday essentials that fit your location, insurance and budget."}
-          </p>
-        </div>
+      <div className="discovery-topbar">
+        <header className="discovery-heading">
+          <div>
+            <span className="desk-eyebrow">
+              {businessBuyer ? "BUSINESS NETWORK" : "PERSONAL WORKSPACE"}
+            </span>
+            <h1>
+              {savedOnly ? "Your saved providers" : "What do you need today?"}
+            </h1>
+            <p>
+              {businessBuyer
+                ? "Find another business by service, distance, accepted insurance and price."
+                : "Find care and everyday essentials that fit your location, insurance and budget."}
+            </p>
+          </div>
+        </header>
         <div className="discovery-heading-actions">
+          <Link
+            className="desk-button"
+            href={
+              preview
+                ? `/preview/${businessBuyer ? "business" : "customer"}?section=concerns`
+                : "/dashboard/concerns"
+            }
+          >
+            Report center <ArrowUpRight size={16} />
+          </Link>
           {!preview && !businessBuyer && (
             <button
               type="button"
@@ -518,57 +546,57 @@ export function Discovery({
                 : "Use my location"}
           </button>
         </div>
-      </header>
-      <form className="discovery-searchbar" onSubmit={submit}>
-        <label>
-          <Search size={20} />
-          <span className="sr-only">Service, provider or medicine</span>
-          <input
-            aria-label="Service, provider or medicine"
-            value={filters.q}
-            maxLength={100}
-            onChange={(e) => patch("q", e.target.value)}
-            placeholder="Service, provider or medicine"
-          />
-        </label>
-        <label className="discovery-area-input">
-          <MapPin size={19} />
-          <span className="sr-only">County or estate</span>
-          <input
-            aria-label="County or estate"
-            maxLength={100}
-            value={filters.area}
-            onChange={(e) => {
-              locationSequence.current++;
-              setPoint(null);
-              setLocating(false);
-              setFilters((old) => ({
-                ...old,
-                area: e.target.value,
-                county: "",
-                radius: "",
-              }));
-            }}
-            placeholder="County, estate or neighbourhood"
-          />
-        </label>
-        <button
-          className={`desk-button ${count ? "is-active" : ""}`}
-          type="button"
-          onClick={() => setModal("filters")}
-        >
-          <SlidersHorizontal size={17} /> Filters{" "}
-          {count > 0 && <span>{count}</span>}
-        </button>
-        <button className="desk-button filled" disabled={loading}>
-          {loading ? (
-            <LoaderCircle className="spin" size={17} />
-          ) : (
-            <Search size={17} />
-          )}{" "}
-          Search
-        </button>
-      </form>
+        <form className="discovery-searchbar" onSubmit={submit}>
+          <label>
+            <Search size={20} />
+            <span className="sr-only">Service, provider or medicine</span>
+            <input
+              aria-label="Service, provider or medicine"
+              value={filters.q}
+              maxLength={100}
+              onChange={(e) => patch("q", e.target.value)}
+              placeholder="Service, provider or medicine"
+            />
+          </label>
+          <label className="discovery-area-input">
+            <MapPin size={19} />
+            <span className="sr-only">County or estate</span>
+            <input
+              aria-label="County or estate"
+              maxLength={100}
+              value={filters.area}
+              onChange={(e) => {
+                locationSequence.current++;
+                setPoint(null);
+                setLocating(false);
+                setFilters((old) => ({
+                  ...old,
+                  area: e.target.value,
+                  county: "",
+                  radius: "",
+                }));
+              }}
+              placeholder="County, estate or neighbourhood"
+            />
+          </label>
+          <button
+            className={`desk-button ${count ? "is-active" : ""}`}
+            type="button"
+            onClick={() => setModal("filters")}
+          >
+            <SlidersHorizontal size={17} /> Filters{" "}
+            {count > 0 && <span>{count}</span>}
+          </button>
+          <button className="desk-button filled" disabled={loading}>
+            {loading ? (
+              <LoaderCircle className="spin" size={17} />
+            ) : (
+              <Search size={17} />
+            )}{" "}
+            Search
+          </button>
+        </form>
+      </div>
       <div className="discovery-workspace-tabs">
         <nav
           className="discovery-tablist"
@@ -1291,7 +1319,29 @@ export function Discovery({
               <a className="desk-button" href={`tel:${details.phone}`}>
                 Call
               </a>
-              {[["customerCare","Customer care"],["bookings","Bookings"],["reception","Reception"],["whatsapp","WhatsApp"]].map(([key,label])=>{const phone=details.directory_contacts?.[key];return phone&&/^\+[1-9][0-9]{7,14}$/.test(phone)?<a className="desk-button" key={key} href={key==="whatsapp"?`https://wa.me/${phone.slice(1)}`:`tel:${phone}`} target={key==="whatsapp"?"_blank":undefined} rel={key==="whatsapp"?"noreferrer":undefined}>{label}</a>:null;})}
+              {[
+                ["customerCare", "Customer care"],
+                ["bookings", "Bookings"],
+                ["reception", "Reception"],
+                ["whatsapp", "WhatsApp"],
+              ].map(([key, label]) => {
+                const phone = details.directory_contacts?.[key];
+                return phone && /^\+[1-9][0-9]{7,14}$/.test(phone) ? (
+                  <a
+                    className="desk-button"
+                    key={key}
+                    href={
+                      key === "whatsapp"
+                        ? `https://wa.me/${phone.slice(1)}`
+                        : `tel:${phone}`
+                    }
+                    target={key === "whatsapp" ? "_blank" : undefined}
+                    rel={key === "whatsapp" ? "noreferrer" : undefined}
+                  >
+                    {label}
+                  </a>
+                ) : null;
+              })}
               {details.latitude != null && details.longitude != null && (
                 <a
                   className="desk-button"
@@ -1305,10 +1355,13 @@ export function Discovery({
               <ShareService portfolioId={details.id} />
             </div>
             <div className="discovery-detail-facts">
-              {categoryCapabilities(details.category,details.category_details).insurance&&<div>
-                <strong>Accepted insurance</strong>
-                <p>{details.insurance.join(", ") || "Ask provider"}</p>
-              </div>}
+              {categoryCapabilities(details.category, details.category_details)
+                .insurance && (
+                <div>
+                  <strong>Accepted insurance</strong>
+                  <p>{details.insurance.join(", ") || "Ask provider"}</p>
+                </div>
+              )}
               <div>
                 <strong>{availabilityLabel(details).label}</strong>
                 <p>{availabilityLabel(details).detail}</p>
@@ -1326,9 +1379,15 @@ export function Discovery({
               <div className="discovery-detail-service" key={s.id ?? s.name}>
                 <div>
                   <strong>{s.name}</strong>
-                  {s.description&&<p>{s.description}</p>}
-                  {(s.strength||s.dosageForm||s.brand)&&<small>{[s.brand,s.strength,s.dosageForm].filter(Boolean).join(" · ")}</small>}
-                  {s.serviceTime&&<small>{s.serviceTime}</small>}
+                  {s.description && <p>{s.description}</p>}
+                  {(s.strength || s.dosageForm || s.brand) && (
+                    <small>
+                      {[s.brand, s.strength, s.dosageForm]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                  )}
+                  {s.serviceTime && <small>{s.serviceTime}</small>}
                   <span>
                     {s.inStock === false
                       ? "Out of stock"

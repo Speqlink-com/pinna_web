@@ -27,6 +27,7 @@ export const portfolioTypes = [
   "Pharmaceutical distributor",
   "Equipment / consumables distributor",
   "Hospice / nursing care",
+  "Traditional / herbal medicine",
 ] as const;
 export type Portfolio = {
   directory_contacts?: Record<string, string>;

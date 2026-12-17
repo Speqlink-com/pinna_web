@@ -34,6 +34,13 @@ export const serviceGroups = [
     detail: "Find provider contact details and confirm availability directly.",
     icon: "ambulance",
   },
+  {
+    id: "traditional-herbal-medicine",
+    title: "Traditional & herbal medicine",
+    detail:
+      "Find listed practitioners, consultations and herbal products. Confirm their credentials and services directly.",
+    icon: "nature",
+  },
 ] as const;
 
 export const publicMenus = [

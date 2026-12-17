@@ -1,6 +1,6 @@
 /** Stable API keys remain compatible with existing listings and saved filters. */
 export const categoryLabels: Record<string, string> = {
-  "Veterinary practice": "Vet/Veterinary clinic",
+  "Veterinary practice": "Veterinary clinic",
   Laboratory: "Laboratory (agricultural/medical)",
   "Independent consultant": "Medical consultant",
   "Insurance provider": "Medical insurance",
@@ -19,6 +19,7 @@ export function categoryCapabilities(
       "Veterinary practice",
       "Pharmaceutical distributor",
       "Equipment / consumables distributor",
+      "Traditional / herbal medicine",
     ].includes(category),
     insurance:
       [

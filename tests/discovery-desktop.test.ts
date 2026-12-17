@@ -157,7 +157,7 @@ test("service-first discovery opens a filtered map on request and combines servi
       ),
     );
     await settle();
-    assert.equal(node.querySelectorAll(".service-launchpad-item").length, 13);
+    assert.equal(node.querySelectorAll(".service-launchpad-item").length, 14);
     assert.ok(node.querySelector('[aria-label="Your personal workspace"]'));
     assert.equal(node.querySelector('[aria-label="Map workspace"]'), null);
     assert.equal(
@@ -359,7 +359,7 @@ test("discovery tabs support keyboard navigation and saved providers open direct
       node.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
       "Services",
     );
-    assert.equal(node.querySelectorAll(".service-launchpad-item").length, 13);
+    assert.equal(node.querySelectorAll(".service-launchpad-item").length, 14);
   } finally {
     await act(async () => root.unmount());
     node.remove();
@@ -424,4 +424,52 @@ test("direct ambulance desk access explains optional setup without fetching flee
     /Share this vehicle|Register a vehicle for fleet review/,
   );
   assert.equal(requests, 0);
+});
+
+test("service deep links open matching providers without an extra category selection", async () => {
+  params = new URLSearchParams({ category: "Traditional / herbal medicine" });
+  const requests: string[] = [];
+  globalThis.fetch = async (url) => {
+    requests.push(String(url));
+    return Response.json(
+      String(url).includes("insurance/catalogue")
+        ? { providers: [], plans: [] }
+        : { providers: [] },
+    );
+  };
+  const node = document.createElement("div");
+  document.body.append(node);
+  const root = createRoot(node);
+  try {
+    await act(async () =>
+      root.render(
+        createElement(Discovery, {
+          savedOnly: false,
+          preview: false,
+          notify: () => {},
+          onConnect: () => {},
+        }),
+      ),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    assert.equal(
+      node.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
+      "Providers",
+    );
+    assert.ok(
+      requests.some(
+        (url) =>
+          url.includes("providers?") &&
+          new URL(url, "https://pinnaa.com").searchParams.get("category") ===
+            "Traditional / herbal medicine",
+      ),
+    );
+    assert.ok(node.querySelector(".discovery-topbar .discovery-searchbar"));
+  } finally {
+    await act(async () => root.unmount());
+    node.remove();
+    params = new URLSearchParams();
+  }
 });

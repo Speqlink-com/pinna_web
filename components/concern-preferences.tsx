@@ -6,13 +6,24 @@ import type { ClientPortfolio } from "@/lib/client-types";
 import { ActionFeedback } from "./action-feedback";
 import { KenyaLocationFields, type Area } from "./kenya-location-fields";
 import { PushControls } from "./push-controls";
+import { HeartPulse, PawPrint, Sprout } from "lucide-react";
 
+const reportCategories = [
+  { value: "LIVESTOCK", label: "Livestock health", Icon: PawPrint },
+  { value: "HUMAN", label: "Human health", Icon: HeartPulse },
+  { value: "CROP", label: "Crop health", Icon: Sprout },
+];
+const reportLabel = (value: string) =>
+  reportCategories.find((c) => c.value === value)?.label ?? value;
 export function ConcernComposer() {
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useState(0),
+    [category, setCategory] = useState("LIVESTOCK"),
+    [opened, setOpened] = useState<string | null>(null);
   const resource = useWorkspaceResource<{
       reports: {
         id: string;
         category: string;
+        county: string;
         status: string;
         revision: number;
         observed_on: string;
@@ -24,34 +35,52 @@ export function ConcernComposer() {
   const [area, setArea] = useState<Area>({}),
     [dirty, setDirty] = useState(false);
   useUnsavedChanges(dirty);
+  function changed() {
+    setDirty(true);
+    key.current = crypto.randomUUID();
+  }
   return (
-    <div className="pw-support-page">
+    <div className="pw-support-page report-center-page">
       <header>
-        <span className="pw-eyebrow">PRIVATE OBSERVATIONS</span>
-        <h1>Report a concern</h1>
+        <span className="pw-eyebrow">COMMUNITY REPORTING</span>
+        <h1>Report center</h1>
         <p>
-          Human health, livestock and crops. An observation is reviewed
-          privately; it does not establish a diagnosis or emergency response.
+          Send unusual livestock, crop or human health observations privately to
+          Pinnaa admins. Track your report and its review outcome here.
         </p>
       </header>
       <ActionFeedback
         busy={resource.busy}
+        pending="Submitting your report…"
         error={resource.error}
         message={resource.message}
         onDismiss={resource.dismiss}
         onRetry={resource.refresh}
       />
       <section className="pw-panel">
+        <h2>Submit a report</h2>
         <form
           className="pw-record-form"
-          onChange={() => setDirty(true)}
+          onChange={changed}
           onSubmit={async (e) => {
             e.preventDefault();
+            if (resource.busy) return;
+            if (!area.countyCode) {
+              resource.setError(
+                "Choose the county where you observed the concern.",
+              );
+              return;
+            }
             const form = e.currentTarget,
               f = new FormData(form);
             const result = await resource.run("concerns", {
-              category: f.get("category"),
-              countyCode: area.countyCode ?? "",
+              category,
+              countyCode: area.countyCode,
+              constituencyCode: area.constituencyCode ?? "",
+              wardCode: area.wardCode ?? "",
+              subcounty: area.subcounty ?? "",
+              subject: f.get("subject") ?? "",
+              affectedCount: f.get("count") ? Number(f.get("count")) : null,
               observedOn: f.get("date"),
               observation: f.get("observation"),
               consent: f.get("consent") === "on",
@@ -61,66 +90,132 @@ export function ConcernComposer() {
               key.current = crypto.randomUUID();
               setDirty(false);
               form.reset();
+              setArea({});
+              setOffset(0);
             }
           }}
         >
-          <div className="pw-field-grid">
-            <label>
-              Category
-              <select name="category">
-                <option value="HUMAN">Human health</option>
-                <option value="LIVESTOCK">Livestock health</option>
-                <option value="CROP">Crop health</option>
-              </select>
-            </label>
-            <label>
-              Observation date
-              <input type="date" name="date" required />
-            </label>
-          </div>
-          <KenyaLocationFields
-            countyOnly
-            value={area}
-            onChange={(v) => {
-              setArea(v);
-              setDirty(true);
-            }}
-          />
-          <label>
-            What did you observe?
-            <textarea
-              name="observation"
-              minLength={10}
-              maxLength={3000}
-              rows={5}
-              required
-              placeholder="Describe the observation without names, contact details or private medical records."
+          <fieldset disabled={resource.busy}>
+            <legend className="sr-only">Report details</legend>
+            <div className="report-kind-tabs" aria-label="Report category">
+              {reportCategories.map(({ value, label, Icon }) => (
+                <button
+                  type="button"
+                  key={value}
+                  aria-pressed={category === value}
+                  onClick={() => {
+                    setCategory(value);
+                    changed();
+                  }}
+                >
+                  <Icon size={20} />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="pw-field-grid">
+              <label>
+                {category === "LIVESTOCK"
+                  ? "Animal or livestock type"
+                  : category === "CROP"
+                    ? "Crop or plant"
+                    : "Concern subject"}
+                <input
+                  name="subject"
+                  maxLength={120}
+                  placeholder={
+                    category === "LIVESTOCK"
+                      ? "e.g. Cattle, goats or poultry"
+                      : category === "CROP"
+                        ? "e.g. Maize or tomatoes"
+                        : "Brief subject, without personal names"
+                  }
+                />
+              </label>
+              <label>
+                Number affected · optional
+                <input
+                  name="count"
+                  type="number"
+                  min={1}
+                  max={1000000}
+                  step={1}
+                />
+              </label>
+              <label>
+                Observation date
+                <input
+                  type="date"
+                  name="date"
+                  min="2000-01-01"
+                  max={new Date().toLocaleDateString("en-CA", {
+                    timeZone: "Africa/Nairobi",
+                  })}
+                  required
+                />
+              </label>
+            </div>
+            <KenyaLocationFields
+              legend="Where did you observe it?"
+              value={area}
+              onChange={(v) => {
+                setArea(v);
+                changed();
+              }}
+              disabled={resource.busy}
             />
-          </label>
-          <label className="pw-check">
-            <input type="checkbox" name="consent" required />I consent to
-            private storage and review by an assigned Pinnaa administrator.
-          </label>
-          <button className="pw-button primary" disabled={resource.busy}>
-            Submit for private review
-          </button>
+            <label>
+              What did you observe?
+              <textarea
+                name="observation"
+                minLength={10}
+                maxLength={3000}
+                rows={5}
+                required
+                placeholder="Describe the signs you observed, when they started and any changes. Avoid personal names, contact details or private medical records."
+              />
+            </label>
+            <label className="pw-check">
+              <input type="checkbox" name="consent" required />I consent to
+              private storage and review by an assigned Pinnaa administrator.
+            </label>
+            <button className="pw-button primary" disabled={resource.busy}>
+              {resource.busy ? "Submitting report…" : "Send report to Pinnaa"}
+            </button>
+            <p className="pw-muted">
+              Reports are observations for review. For urgent assistance,
+              contact a suitable provider directly.
+            </p>
+          </fieldset>
         </form>
       </section>
       <section className="pw-panel">
-        <h2>My submitted observations</h2>
-        {resource.loading && <p role="status">Loading observations…</p>}
+        <h2>My reports</h2>
+        {resource.loading && <p role="status">Loading reports…</p>}
         {resource.data?.reports.length === 0 && (
-          <p>No observations submitted.</p>
+          <p>Your submitted reports and review updates will appear here.</p>
         )}
         {resource.data?.reports.map((r) => (
           <article className="pw-branch-card" key={r.id}>
             <div>
-              <h3>{r.category} observation</h3>
+              <h3>{reportLabel(r.category)}</h3>
               <p>
-                {r.observed_on} · {r.status.replaceAll("_", " ")}
+                {r.county} · {r.observed_on} · {r.status.replaceAll("_", " ")}
               </p>
               {r.classification && (
-                <p>{r.classification.replaceAll("_", " ")}</p>
+                <p>Review: {r.classification.replaceAll("_", " ")}</p>
+              )}
+              <button
+                className="pw-inline-link"
+                onClick={() => setOpened(opened === r.id ? null : r.id)}
+                aria-expanded={opened === r.id}
+              >
+                {opened === r.id
+                  ? "Close report"
+                  : "View report & review history"}
+              </button>
+              {opened === r.id && (
+                <OwnReport key={`${r.id}:${r.revision}`} id={r.id} />
               )}
             </div>
             {r.status !== "WITHDRAWN" && (
@@ -130,7 +225,7 @@ export function ConcernComposer() {
                 onClick={() => {
                   if (
                     window.confirm(
-                      "Withdraw this observation and erase its stored text and review notes?",
+                      "Withdraw this report and erase its stored text and review notes?",
                     )
                   )
                     void resource.run(`concerns/${r.id}`, {
@@ -151,7 +246,7 @@ export function ConcernComposer() {
             disabled={offset === 0 || resource.loading}
             onClick={() => setOffset(Math.max(0, offset - 30))}
           >
-            Previous observations
+            Previous reports
           </button>
           <button
             type="button"
@@ -159,10 +254,57 @@ export function ConcernComposer() {
             disabled={resource.data?.nextOffset == null || resource.loading}
             onClick={() => setOffset(resource.data?.nextOffset ?? offset)}
           >
-            More observations
+            More reports
           </button>
         </div>
       </section>
+    </div>
+  );
+}
+function OwnReport({ id }: { id: string }) {
+  const r = useWorkspaceResource<{
+    report: {
+      observation: string;
+      details: {
+        subject?: string;
+        affectedCount?: number | null;
+        subcounty?: string;
+      };
+    };
+    history: { id: string; action: string; note: string; created_at: string }[];
+  }>(`concerns/${id}`);
+  return (
+    <div className="report-detail">
+      {r.loading && <p role="status">Loading report details…</p>}
+      {r.error && <p role="alert">{r.error}</p>}
+      {r.data && (
+        <>
+          {r.data.report.details?.subject && (
+            <strong>{r.data.report.details.subject}</strong>
+          )}
+          {r.data.report.details?.affectedCount && (
+            <p>Number affected: {r.data.report.details.affectedCount}</p>
+          )}
+          {r.data.report.details?.subcounty && (
+            <p>Subcounty: {r.data.report.details.subcounty}</p>
+          )}
+          <p>{r.data.report.observation || "Report content withdrawn."}</p>
+          <h4>Review history</h4>
+          {!r.data.history.length && <p>Waiting for review.</p>}
+          {r.data.history.map((event) => (
+            <div key={event.id}>
+              <strong>{event.action.replaceAll("_", " ")}</strong>
+              <p>{event.note}</p>
+              <small>
+                {new Date(event.created_at).toLocaleString("en-KE", {
+                  timeZone: "Africa/Nairobi",
+                })}{" "}
+                EAT
+              </small>
+            </div>
+          ))}
+        </>
+      )}
     </div>
   );
 }

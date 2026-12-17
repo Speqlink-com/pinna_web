@@ -23,6 +23,8 @@ import {
   Accessibility,
   Users,
   FileCheck2,
+  Grid2X2,
+  Sprout,
 } from "lucide-react";
 
 export const featuredServices = [
@@ -62,7 +64,7 @@ export const featuredServices = [
     detail: "Tests & diagnostics",
   },
   {
-    name: "Vet/Veterinary clinic",
+    name: "Veterinary clinic",
     category: "Veterinary practice",
     Icon: PawPrint,
     artwork: "veterinary",
@@ -109,6 +111,13 @@ export const featuredServices = [
     Icon: Boxes,
     artwork: null,
     detail: "Equipment & essential supplies",
+  },
+  {
+    name: "Traditional / herbal medicine",
+    category: "Traditional / herbal medicine",
+    Icon: Sprout,
+    artwork: null,
+    detail: "Practitioners & herbal products",
   },
   {
     name: "Hospice & nursing care",
@@ -190,13 +199,21 @@ export function ServiceLaunchpad({
           </div>
           <nav
             className="service-workspace-links"
-            aria-label="Community and medical records"
+            aria-label="Personal workspace"
           >
             <Link href={href("community")}>
               <Users size={24} />
               <span>
                 <strong>Community</strong>
                 <small>Connect, learn and support others</small>
+              </span>
+              <ArrowUpRight size={18} />
+            </Link>
+            <Link href={href("other-services")}>
+              <Grid2X2 size={24} />
+              <span>
+                <strong>Other services</strong>
+                <small>More ways to find the right support</small>
               </span>
               <ArrowUpRight size={18} />
             </Link>

@@ -20,14 +20,15 @@ const categories = [
   ["Agrovets", "Agrovet", Leaf],
   ["Ambulance", "Ambulance service", Ambulance],
   ["Laboratory (agricultural/medical)", "Laboratory", FlaskConical],
-  ["Vet/Veterinary clinic", "Veterinary practice", HeartPulse],
+  ["Veterinary clinic", "Veterinary practice", HeartPulse],
   ["Home care", "Home care", House],
   ["Medical consultant", "Independent consultant", Stethoscope],
   ["Medical insurance", "Insurance provider", HeartPulse],
   ["Wholesale", "Pharmaceutical distributor", Pill],
   ["Non-pharm distributors", "Equipment / consumables distributor", Building2],
   ["Nursing care", "Hospice / nursing care", House],
-  ["Other services", "Other service", Stethoscope],
+  ["Veterinary officer", "Veterinary officer", Stethoscope],
+  ["Traditional / herbal medicine", "Traditional / herbal medicine", Leaf],
 ] as const;
 export function ServiceLauncher({
   value,

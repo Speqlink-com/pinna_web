@@ -1,3 +1,11 @@
+import type { Metadata } from "next";
+import { cache } from "react";
+import {
+  publicMetadata,
+  privateMetadata,
+  siteUrl,
+  structuredData,
+} from "@/lib/seo";
 import { categoryLabel, categoryCapabilities } from "@/lib/service-categories";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +15,47 @@ import { PublicFooter } from "@/components/public-footer";
 import { ShareService } from "@/components/discovery-tools";
 import type { Provider } from "@/lib/types";
 export const dynamic = "force-dynamic";
+const publishedProvider = cache(
+  async (
+    id: string,
+  ): Promise<{ status: number; provider: Provider | null }> => {
+    if (
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+        id,
+      )
+    )
+      return { status: 404, provider: null };
+    try {
+      const response = await backendFetch(`directory/${id}`);
+      if (!response.ok)
+        return { status: response.status === 404 ? 404 : 503, provider: null };
+      return {
+        status: 200,
+        provider: ((await response.json()) as { provider: Provider }).provider,
+      };
+    } catch {
+      return { status: 503, provider: null };
+    }
+  },
+);
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params,
+    { provider } = await publishedProvider(id);
+  if (!provider) return { ...privateMetadata, title: "Provider unavailable" };
+  return publicMetadata(
+    `${provider.name} – ${categoryLabel(provider.category)}`,
+    (
+      provider.description ||
+      `${categoryLabel(provider.category)} in ${provider.county}. View listed services and prices, and contact ${provider.name} through Pinnaa.`
+    ).slice(0, 180),
+    `/providers/${id}`,
+  );
+}
+
 export default async function ProviderPage({
   params,
   searchParams,
@@ -15,20 +64,46 @@ export default async function ProviderPage({
   searchParams: Promise<{ offering?: string }>;
 }) {
   const { id } = await params;
-  if (!/^[a-f0-9-]{36}$/i.test(id)) notFound();
-  const r = await backendFetch(`directory/${id}`);
-  if (r.status === 404) notFound();
-  if (!r.ok)
+  const { status, provider: p } = await publishedProvider(id);
+  if (status === 404) notFound();
+  if (!p)
     return (
       <main className="public-page">
         <h1>Provider details are temporarily unavailable.</h1>
         <Link href="/explore">Explore Pinnaa</Link>
       </main>
     );
-  const { provider: p } = (await r.json()) as { provider: Provider };
   const { offering } = await searchParams;
   return (
     <div className="public-page">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: structuredData({
+            "@context": "https://schema.org",
+            "@type": "LocalBusiness",
+            name: p.name,
+            url: `${siteUrl}/providers/${id}`,
+            description: p.description,
+            telephone: p.phone,
+            address: {
+              "@type": "PostalAddress",
+              streetAddress: p.address,
+              addressRegion: p.county,
+              addressCountry: "KE",
+            },
+            ...(p.latitude != null && p.longitude != null
+              ? {
+                  geo: {
+                    "@type": "GeoCoordinates",
+                    latitude: p.latitude,
+                    longitude: p.longitude,
+                  },
+                }
+              : {}),
+          }),
+        }}
+      />
       <PublicHeader />
       <main className="shared-provider">
         <span className="eyebrow">PUBLISHED ON PINNAA</span>

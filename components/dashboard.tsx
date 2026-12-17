@@ -2,6 +2,7 @@
 import { ProviderWorkbench } from "./provider-workbench";
 import { ProviderGuide } from "./provider-guide";
 import { RecordsWorkspace } from "./records-workspace";
+import { OtherServices } from "./other-services";
 import { ReferenceWorkspace } from "./reference-workspace";
 import { OwnershipRequests } from "./provider-management";
 import { useSearchParams } from "next/navigation";
@@ -213,7 +214,7 @@ export function Dashboard({
         { key: "clients", label: "Account access", icon: ShieldCheck },
         { key: "insurance", label: "Insurance catalogue", icon: ShieldCheck },
         { key: "ambulances", label: "Fleet review", icon: Truck },
-        { key: "intelligence", label: "Intelligence review", icon: FileCheck2 },
+        { key: "intelligence", label: "Report center", icon: FileCheck2 },
         { key: "surveillance", label: "Surveillance", icon: MapPin },
         { key: "reports", label: "Platform reports", icon: LayoutGrid },
         { key: "billing", label: "Billing review", icon: Building2 },
@@ -222,7 +223,7 @@ export function Dashboard({
           label: "Pharmacy reviewers",
           icon: ShieldCheck,
         },
-        { key: "concerns", label: "Report a concern", icon: AlertCircle },
+        { key: "concerns", label: "Submit a report", icon: AlertCircle },
         ...(user.role === "SUPER_ADMIN"
           ? [
               { key: "entities", label: "Organizations", icon: Building2 },
@@ -276,7 +277,7 @@ export function Dashboard({
           { key: "updates", label: "Updates", icon: Clock },
           { key: "reminders", label: "Reminders", icon: Clock },
           { key: "bookmarks", label: "Saved services", icon: Bookmark },
-          { key: "concerns", label: "Report a concern", icon: AlertCircle },
+          { key: "concerns", label: "Report center", icon: AlertCircle },
           { key: "preferences", label: "Preferences", icon: SlidersHorizontal },
         ]
       : [
@@ -293,7 +294,7 @@ export function Dashboard({
           { key: "messages", label: "Messages", icon: MessagesSquare },
           { key: "referrals", label: "My referrals", icon: Users },
           { key: "prescriptions", label: "Prescriptions", icon: FileCheck2 },
-          { key: "concerns", label: "Report a concern", icon: AlertCircle },
+          { key: "concerns", label: "Report center", icon: AlertCircle },
         ];
   if (!isAdmin) {
     const serviceIndex = navigation.findIndex(
@@ -303,6 +304,7 @@ export function Dashboard({
       serviceIndex + 1,
       0,
       { key: "community", label: "Community", icon: Users },
+      { key: "other-services", label: "Other services", icon: LayoutGrid },
       { key: "records", label: "Medical records", icon: FileCheck2 },
     );
   }
@@ -310,7 +312,7 @@ export function Dashboard({
     "provider-help": "Provider guide",
     prescriptions: isBusiness ? "Prescription inbox" : "Prescriptions",
     "prescription-review": "Pharmacy reviewer access",
-    intelligence: "Intelligence review",
+    intelligence: "Report center",
     surveillance: "Surveillance",
     reports: "Platform reports",
     entities: "Organizations",
@@ -318,7 +320,8 @@ export function Dashboard({
     incoming: "Incoming ambulances",
     performance: "Performance",
     billing: "Plan & billing",
-    concerns: "Report a concern",
+    concerns: "Report center",
+    "other-services": "Other services",
     preferences: "Preferences",
     community: "Community",
     network: "Network & referrals",
@@ -711,6 +714,8 @@ export function Dashboard({
                   section={section}
                   preview={preview}
                 />
+              ) : section === "other-services" && !isAdmin ? (
+                <OtherServices preview={preview} business={isBusiness} />
               ) : section === "concerns" ||
                 (isBusiness &&
                   ["provider-help", "preferences"].includes(section)) ? (

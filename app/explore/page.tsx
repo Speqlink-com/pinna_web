@@ -1,4 +1,6 @@
-import type { Metadata } from "next";
+import { publicMetadata } from "@/lib/seo";
+import { portfolioTypes } from "@/lib/types";
+import { categoryLabel } from "@/lib/service-categories";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -17,7 +19,11 @@ import { PublicFooter } from "@/components/public-footer";
 import { PremiumIcon } from "@/components/premium-icon";
 import { platformIdentity, serviceGroups } from "@/lib/public-content";
 
-export const metadata: Metadata = { title: "Explore Pinnaa" };
+export const metadata = publicMetadata(
+  "Explore Pinnaa",
+  "Discover healthcare, veterinary, agricultural and traditional or herbal medicine services in Kenya. Compare providers by location, listed prices and insurance.",
+  "/",
+);
 export default function ExplorePage() {
   return (
     <div className="public-page explore-page">
@@ -97,7 +103,8 @@ export default function ExplorePage() {
           </div>
           <div className="explore-service-grid">
             {serviceGroups.map((s, i) => {
-              const Icon = [HeartPulse, PackageCheck, Leaf, Truck][i];
+              const Icon =
+                [HeartPulse, PackageCheck, Leaf, Truck, Leaf][i] ?? Leaf;
               return (
                 <article className="explore-card" id={s.id} key={s.id}>
                   <span className={`explore-service-icon service-${i}`}>
@@ -111,6 +118,14 @@ export default function ExplorePage() {
                 </article>
               );
             })}
+          </div>
+          <div
+            className="public-service-index"
+            aria-label="Services available on Pinnaa"
+          >
+            {portfolioTypes.map((category) => (
+              <span key={category}>{categoryLabel(category)}</span>
+            ))}
           </div>
           <p className="explore-caption">
             For ambulance services, contact the provider directly to confirm
@@ -190,10 +205,11 @@ export default function ExplorePage() {
             <span className="eyebrow">TRUST AT EVERY LOCATION</span>
             <h2>Register. Submit. Get reviewed.</h2>
             <p>
-              Add your business details, set its location, list your offerings
-              and provide the required documents. Each location stays private
-              until it passes review and approval. You can follow the status
-              from your provider workspace.
+              Add your business details, set its location and provide the
+              required verification documents. Services, products and stock can
+              be added later. Each location stays private until it passes review
+              and approval. You can follow the status from your provider
+              workspace.
             </p>
           </div>
           <Link href="/help#provider-help" className="text-link">

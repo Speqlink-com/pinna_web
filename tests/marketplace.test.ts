@@ -138,7 +138,7 @@ test("essential service shortcuts are visible and the full directory expands", a
         .find((b) => b.textContent === "View all services")!
         .click(),
     );
-    assert.equal(node.querySelectorAll(".service-shortcuts button").length, 13);
+    assert.equal(node.querySelectorAll(".service-shortcuts button").length, 14);
   } finally {
     await unmount(root, node);
   }

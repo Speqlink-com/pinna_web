@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { siteUrl } from "@/lib/seo";
 import { WorkspaceInstall } from "@/components/workspace-install";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -13,6 +14,7 @@ import "./coordination.css";
 import "./professional-community.css";
 import "./community-resources.css";
 import "./provider-workbench.css";
+import "./service-refinements.css";
 const inter = localFont({
   src: [
     {
@@ -35,6 +37,11 @@ const inter = localFont({
   display: "swap",
 });
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  applicationName: "Pinnaa",
+  creator: "Bismart Inc",
+  publisher: "Bismart Inc",
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION || undefined },
   title: {
     default: "pinnaa — The right care. Closer to you.",
     template: "%s | pinnaa",
